@@ -1,0 +1,181 @@
+
+import type {
+  APIGatewayProxyEventV2WithJWTAuthorizer,
+  APIGatewayProxyResultV2,
+} from 'aws-lambda'
+
+import { getUserId } from './auth'
+
+import {
+  getTasks,
+  createTask,
+  updateTask,
+  deleteTask,
+  isValidText,
+} from './tasks'
+
+function response(
+  statusCode: number,
+  body: unknown,
+): APIGatewayProxyResultV2 {
+  return {
+    statusCode,
+
+    headers: {
+      'Content-Type': 'application/json',
+    },
+
+    body: JSON.stringify(body),
+  }
+}
+
+export async function handler(
+  event: APIGatewayProxyEventV2WithJWTAuthorizer,
+): Promise<APIGatewayProxyResultV2> {
+  try {
+    const userId = getUserId(event)
+
+    if (!userId) {
+      return response(401, {
+        error: 'Unauthorized',
+      })
+    }
+
+    const method = event.requestContext.http.method
+    const path = event.rawPath
+    const id = event.pathParameters?.id
+
+    // GET /tasks
+    if (method === 'GET' && path === '/tasks') {
+      const tasks = await getTasks(userId)
+
+      return response(200, tasks)
+    }
+
+    // POST /tasks or PUT /tasks/{id}
+    if (method === 'POST' || method === 'PUT') {
+      let body
+
+      try {
+        const rawBody = event.isBase64Encoded
+          ? Buffer.from(event.body ?? '', 'base64').toString()
+          : event.body ?? '{}'
+
+        body = JSON.parse(rawBody)
+      } catch {
+        return response(400, {
+          error: 'Invalid JSON body',
+        })
+      }
+
+      if (
+        !body ||
+        typeof body !== 'object' ||
+        Array.isArray(body)
+      ) {
+        return response(400, {
+          error: 'Invalid request body',
+        })
+      }
+
+      // Create task
+      if (method === 'POST' && path === '/tasks') {
+        if (
+          !isValidText(body.title) ||
+          !isValidText(body.course)
+        ) {
+          return response(400, {
+            error: 'Valid title and course are required',
+          })
+        }
+
+        const task = await createTask(userId, {
+          title: body.title,
+          course: body.course,
+        })
+
+        return response(201, task)
+      }
+
+      // Update task
+      if (method === 'PUT' && id) {
+        if (
+          body.title !== undefined &&
+          !isValidText(body.title)
+        ) {
+          return response(400, {
+            error: 'Invalid title',
+          })
+        }
+
+        if (
+          body.course !== undefined &&
+          !isValidText(body.course)
+        ) {
+          return response(400, {
+            error: 'Invalid course',
+          })
+        }
+
+        if (
+          body.completed !== undefined &&
+          typeof body.completed !== 'boolean'
+        ) {
+          return response(400, {
+            error: 'Invalid completed value',
+          })
+        }
+
+        if (
+          body.title === undefined &&
+          body.course === undefined &&
+          body.completed === undefined
+        ) {
+          return response(400, {
+            error: 'No fields to update',
+          })
+        }
+
+        const task = await updateTask(userId, id, {
+          title: body.title,
+          course: body.course,
+          completed: body.completed,
+        })
+
+        return response(200, task)
+      }
+    }
+
+    // DELETE /tasks/{id}
+    if (method === 'DELETE' && id) {
+      await deleteTask(userId, id)
+
+      return response(200, {
+        message: 'Task deleted',
+      })
+    }
+
+    return response(404, {
+      error: 'Route not found',
+    })
+
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      error.name === 'ConditionalCheckFailedException'
+    ) {
+      return response(404, {
+        error: 'Task not found',
+      })
+    }
+
+    console.error(
+      'Request failed:',
+      error instanceof Error ? error.name : 'UnknownError',
+    )
+
+    return response(500, {
+      error: 'Internal server error',
+    })
+  }
+}
