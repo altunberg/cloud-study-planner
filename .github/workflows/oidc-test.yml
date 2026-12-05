@@ -1,5 +1,5 @@
 
-name: AWS OIDC Verification
+name: Multi-Cloud OIDC Verification
 
 on:
   push:
@@ -22,14 +22,6 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Check GitHub repository identity
-        run: |
-          echo "Repository: ${{ github.repository }}"
-          echo "Owner ID: ${{ github.repository_owner_id }}"
-          echo "Repository ID: ${{ github.repository_id }}"
-          echo "Branch: ${{ github.ref }}"
-          echo "Event: ${{ github.event_name }}"
-
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v6.3.2
         with:
@@ -41,3 +33,34 @@ jobs:
 
       - name: Verify AWS identity
         run: aws sts get-caller-identity
+
+  azure-oidc:
+    name: Verify Azure OIDC Connection
+    runs-on: ubuntu-latest
+
+    if: github.ref == 'refs/heads/main'
+
+    steps:
+      - name: Login to Azure using OIDC
+        uses: azure/login@v2
+        with:
+          client-id: "5f5177c1-a867-422f-9be4-61087216849e"
+          tenant-id: "548ab279-f9be-4766-bbbb-5dc1935829c3"
+          subscription-id: "77ca67ff-5bbb-48cf-993e-a3d71266c12e"
+
+      - name: Verify Azure identity
+        run: az account show --output table
+
+      - name: Verify resource group access
+        run: |
+          az group show \
+            --name cloud-study-planner-rg \
+            --output table
+
+      - name: Verify Static Web App access
+        run: |
+          az staticwebapp show \
+            --name cloud-study-planner-web \
+            --resource-group cloud-study-planner-rg \
+            --query "{Name:name,Host:defaultHostname}" \
+            --output table
