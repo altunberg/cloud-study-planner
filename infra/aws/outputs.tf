@@ -33,3 +33,7 @@ output "processor_function_name" {
   description = "S3 event processor Lambda"
   value       = aws_lambda_function.processor.function_name
 }
+output "analytics_secret_name" {
+  description = "Analytics secret name"
+  value       = aws_secretsmanager_secret.analytics.name
+}

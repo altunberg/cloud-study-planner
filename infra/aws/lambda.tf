@@ -27,9 +27,10 @@ resource "aws_lambda_function" "backend" {
 
   environment {
     variables = {
-      TASKS_TABLE      = aws_dynamodb_table.tasks.name
-      DOCUMENTS_TABLE  = aws_dynamodb_table.documents.name
-      DOCUMENTS_BUCKET = aws_s3_bucket.documents.bucket
+      TASKS_TABLE           = aws_dynamodb_table.tasks.name
+      DOCUMENTS_TABLE       = aws_dynamodb_table.documents.name
+      DOCUMENTS_BUCKET      = aws_s3_bucket.documents.bucket
+      ANALYTICS_SECRET_NAME = aws_secretsmanager_secret.analytics.name
     }
   }
 
@@ -38,6 +39,7 @@ resource "aws_lambda_function" "backend" {
     aws_iam_role_policy.logging,
     aws_iam_role_policy.backend_documents,
     aws_iam_role_policy.backend_storage,
+    aws_iam_role_policy.backend_secrets,
     aws_cloudwatch_log_group.backend
   ]
 }

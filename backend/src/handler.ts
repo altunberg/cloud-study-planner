@@ -21,6 +21,9 @@ import {
   isValidDocument,
 } from './documents'
 
+import { trackEvent } from './analytics'
+
+// HTTP response helper
 function response(
   statusCode: number,
   body: unknown,
@@ -36,10 +39,14 @@ function response(
   }
 }
 
+// Main Lambda handler
 export async function handler(
   event: APIGatewayProxyEventV2WithJWTAuthorizer,
 ): Promise<APIGatewayProxyResultV2> {
+
   try {
+
+    // Authentication
     const userId = getUserId(event)
 
     if (!userId) {
@@ -52,94 +59,109 @@ export async function handler(
     const path = event.rawPath
     const id = event.pathParameters?.id
 
+    // =====================================
+    // DOCUMENT MANAGEMENT
+    // =====================================
 
+    // GET /documents
+    if (
+      method === 'GET' &&
+      path === '/documents'
+    ) {
+      const documents = await getDocuments(userId)
 
-// GET /documents
-if (
-  method === 'GET' &&
-  path === '/documents'
-) {
-  const documents = await getDocuments(userId)
+      return response(200, documents)
+    }
 
-  return response(200, documents)
-}
+    // POST /documents/upload
+    if (
+      method === 'POST' &&
+      path === '/documents/upload'
+    ) {
+      let body: unknown
 
-// POST /documents/upload
-if (
-  method === 'POST' &&
-  path === '/documents/upload'
-) {
-  let body: unknown
+      try {
+        const rawBody = event.isBase64Encoded
+          ? Buffer.from(
+              event.body ?? '',
+              'base64',
+            ).toString()
+          : event.body ?? '{}'
 
-  try {
-    const rawBody = event.isBase64Encoded
-      ? Buffer.from(
-          event.body ?? '',
-          'base64',
-        ).toString()
-      : event.body ?? '{}'
+        body = JSON.parse(rawBody)
 
-    body = JSON.parse(rawBody)
+      } catch {
+        return response(400, {
+          error: 'Invalid JSON body',
+        })
+      }
 
-  } catch {
-    return response(400, {
-      error: 'Invalid JSON body',
-    })
-  }
+      if (!isValidDocument(body)) {
+        return response(400, {
+          error: 'Invalid file. Maximum size is 5 MB.',
+        })
+      }
 
-  if (!isValidDocument(body)) {
-    return response(400, {
-      error: 'Invalid file. Maximum size is 5 MB.',
-    })
-  }
+      const upload = await initializeUpload(
+        userId,
+        body,
+      )
 
-  const upload = await initializeUpload(
-    userId,
-    body,
-  )
+      return response(201, upload)
+    }
 
-  return response(201, upload)
-}
+    // GET /documents/{id}/download
+    if (
+      method === 'GET' &&
+      path.startsWith('/documents/') &&
+      path.endsWith('/download') &&
+      id
+    ) {
+      const download = await getDocumentDownload(
+        userId,
+        id,
+      )
 
-// GET /documents/{id}/download
-if (
-  method === 'GET' &&
-  path.startsWith('/documents/') &&
-  path.endsWith('/download') &&
-  id
-) {
-  const download = await getDocumentDownload(
-    userId,
-    id,
-  )
+      if (!download) {
+        return response(404, {
+          error: 'Document not found or not ready',
+        })
+      }
 
-  if (!download) {
-    return response(404, {
-      error: 'Document not found or not ready',
-    })
-  }
+      return response(200, download)
+    }
 
-  return response(200, download)
-}
-
+    // =====================================
+    // TASK MANAGEMENT
+    // =====================================
 
     // GET /tasks
-    if (method === 'GET' && path === '/tasks') {
+    if (
+      method === 'GET' &&
+      path === '/tasks'
+    ) {
       const tasks = await getTasks(userId)
 
       return response(200, tasks)
     }
 
     // POST /tasks or PUT /tasks/{id}
-    if (method === 'POST' || method === 'PUT') {
+    if (
+      method === 'POST' ||
+      method === 'PUT'
+    ) {
       let body
 
       try {
         const rawBody = event.isBase64Encoded
-          ? Buffer.from(event.body ?? '', 'base64').toString()
+          ? Buffer.from(
+              event.body ?? '',
+              'base64',
+            ).toString()
           : event.body ?? '{}'
 
         body = JSON.parse(rawBody)
+
       } catch {
         return response(400, {
           error: 'Invalid JSON body',
@@ -156,8 +178,11 @@ if (
         })
       }
 
-      // Create task
-      if (method === 'POST' && path === '/tasks') {
+      // POST /tasks
+      if (
+        method === 'POST' &&
+        path === '/tasks'
+      ) {
         if (
           !isValidText(body.title) ||
           !isValidText(body.course)
@@ -172,11 +197,18 @@ if (
           course: body.course,
         })
 
+        // Google Analytics custom event
+        await trackEvent('task_created')
+
         return response(201, task)
       }
 
-      // Update task
-      if (method === 'PUT' && id) {
+      // PUT /tasks/{id}
+      if (
+        method === 'PUT' &&
+        path.startsWith('/tasks/') &&
+        id
+      ) {
         if (
           body.title !== undefined &&
           !isValidText(body.title)
@@ -220,12 +252,21 @@ if (
           completed: body.completed,
         })
 
+        // Google Analytics custom event
+        if (body.completed === true) {
+          await trackEvent('task_completed')
+        }
+
         return response(200, task)
       }
     }
 
     // DELETE /tasks/{id}
-    if (method === 'DELETE' && id) {
+    if (
+      method === 'DELETE' &&
+      path.startsWith('/tasks/') &&
+      id
+    ) {
       await deleteTask(userId, id)
 
       return response(200, {
@@ -233,11 +274,14 @@ if (
       })
     }
 
+    // Unknown endpoint
     return response(404, {
       error: 'Route not found',
     })
 
   } catch (error) {
+
+    // DynamoDB conditional check error
     if (
       error instanceof Error &&
       error.name === 'ConditionalCheckFailedException'
@@ -247,9 +291,12 @@ if (
       })
     }
 
+    // Unexpected server error
     console.error(
       'Request failed:',
-      error instanceof Error ? error.name : 'UnknownError',
+      error instanceof Error
+        ? error.name
+        : 'UnknownError',
     )
 
     return response(500, {
