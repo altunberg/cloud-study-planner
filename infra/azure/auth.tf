@@ -27,6 +27,11 @@ resource "azuread_application" "api" {
       user_consent_description  = "Allows access to your study tasks and documents"
     }
   }
+  lifecycle {
+    ignore_changes = [
+      identifier_uris
+    ]
+  }
 }
 
 resource "azuread_application_identifier_uri" "api" {
@@ -42,11 +47,14 @@ resource "azuread_application" "frontend" {
     data.azuread_client_config.current.object_id
   ]
 
+
   single_page_application {
     redirect_uris = [
-      "http://localhost:5173/"
+      "http://localhost:5173/",
+      "https://${azurerm_static_web_app.frontend.default_host_name}/"
     ]
   }
+
   required_resource_access {
     resource_app_id = azuread_application.api.client_id
 

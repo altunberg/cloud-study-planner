@@ -19,10 +19,14 @@ variable "entra_api_client_id" {
   default = "e177539d-c6a2-43e3-b6d2-fbe0c45220ef"
 }
 
+
 variable "allowed_origins" {
-  type = list(string)
+  description = "Allowed frontend origins"
+  type        = list(string)
 
   default = [
-    "http://localhost:5173"
+    "http://localhost:5173",
+    "https://calm-cliff-042126f0f.3.azurestaticapps.net"
   ]
 }
+
