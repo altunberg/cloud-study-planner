@@ -14,6 +14,13 @@ import {
   isValidText,
 } from './tasks'
 
+import {
+  getDocuments,
+  initializeUpload,
+  getDocumentDownload,
+  isValidDocument,
+} from './documents'
+
 function response(
   statusCode: number,
   body: unknown,
@@ -44,6 +51,77 @@ export async function handler(
     const method = event.requestContext.http.method
     const path = event.rawPath
     const id = event.pathParameters?.id
+
+
+
+// GET /documents
+if (
+  method === 'GET' &&
+  path === '/documents'
+) {
+  const documents = await getDocuments(userId)
+
+  return response(200, documents)
+}
+
+// POST /documents/upload
+if (
+  method === 'POST' &&
+  path === '/documents/upload'
+) {
+  let body: unknown
+
+  try {
+    const rawBody = event.isBase64Encoded
+      ? Buffer.from(
+          event.body ?? '',
+          'base64',
+        ).toString()
+      : event.body ?? '{}'
+
+    body = JSON.parse(rawBody)
+
+  } catch {
+    return response(400, {
+      error: 'Invalid JSON body',
+    })
+  }
+
+  if (!isValidDocument(body)) {
+    return response(400, {
+      error: 'Invalid file. Maximum size is 5 MB.',
+    })
+  }
+
+  const upload = await initializeUpload(
+    userId,
+    body,
+  )
+
+  return response(201, upload)
+}
+
+// GET /documents/{id}/download
+if (
+  method === 'GET' &&
+  path.startsWith('/documents/') &&
+  path.endsWith('/download') &&
+  id
+) {
+  const download = await getDocumentDownload(
+    userId,
+    id,
+  )
+
+  if (!download) {
+    return response(404, {
+      error: 'Document not found or not ready',
+    })
+  }
+
+  return response(200, download)
+}
+
 
     // GET /tasks
     if (method === 'GET' && path === '/tasks') {

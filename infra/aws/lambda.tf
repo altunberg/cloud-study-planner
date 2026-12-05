@@ -27,13 +27,17 @@ resource "aws_lambda_function" "backend" {
 
   environment {
     variables = {
-      TASKS_TABLE = aws_dynamodb_table.tasks.name
+      TASKS_TABLE      = aws_dynamodb_table.tasks.name
+      DOCUMENTS_TABLE  = aws_dynamodb_table.documents.name
+      DOCUMENTS_BUCKET = aws_s3_bucket.documents.bucket
     }
   }
 
   depends_on = [
     aws_iam_role_policy.dynamodb,
     aws_iam_role_policy.logging,
+    aws_iam_role_policy.backend_documents,
+    aws_iam_role_policy.backend_storage,
     aws_cloudwatch_log_group.backend
   ]
 }

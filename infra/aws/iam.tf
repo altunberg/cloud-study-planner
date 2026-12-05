@@ -65,3 +65,50 @@ resource "aws_iam_role_policy" "logging" {
     ]
   })
 }
+
+
+resource "aws_iam_role_policy" "backend_documents" {
+  name = "${var.project_name}-backend-documents-policy"
+  role = aws_iam_role.backend.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+
+    Statement = [
+      {
+        Effect = "Allow"
+
+        Action = [
+          "dynamodb:Query",
+          "dynamodb:GetItem",
+          "dynamodb:PutItem"
+        ]
+
+        Resource = aws_dynamodb_table.documents.arn
+      }
+    ]
+  })
+}
+
+resource "aws_iam_role_policy" "backend_storage" {
+  name = "${var.project_name}-backend-storage-policy"
+  role = aws_iam_role.backend.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+
+    Statement = [
+      {
+        Effect = "Allow"
+
+        Action = [
+          "s3:PutObject",
+          "s3:GetObject"
+        ]
+
+        Resource = "${aws_s3_bucket.documents.arn}/documents/*"
+      }
+    ]
+  })
+}
+

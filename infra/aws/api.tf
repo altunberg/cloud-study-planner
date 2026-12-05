@@ -55,7 +55,10 @@ resource "aws_apigatewayv2_route" "tasks" {
     "GET /tasks",
     "POST /tasks",
     "PUT /tasks/{id}",
-    "DELETE /tasks/{id}"
+    "DELETE /tasks/{id}",
+    "GET /documents",
+    "POST /documents/upload",
+    "GET /documents/{id}/download"
   ])
 
   api_id    = aws_apigatewayv2_api.backend.id

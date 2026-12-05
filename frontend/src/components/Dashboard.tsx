@@ -11,6 +11,8 @@ import {
 
 import type { Task } from '../api/tasks'
 
+import Documents from './Documents'
+
 export default function Dashboard() {
   const { instance, accounts } = useMsal()
   const account = accounts[0]
@@ -20,44 +22,44 @@ export default function Dashboard() {
   const [title, setTitle] = useState('')
   const [course, setCourse] = useState('')
 
-  const [editingId, setEditingId] = useState<string | null>(null)
+  const [editingId, setEditingId] =
+    useState<string | null>(null)
 
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
-  
-useEffect(() => {
-  if (!account) return
+  useEffect(() => {
+    if (!account) return
 
-  let active = true
+    let active = true
 
-  getTasks(instance, account)
-    .then((result) => {
-      if (!active) return
+    getTasks(instance, account)
+      .then((result) => {
+        if (!active) return
 
-      setTasks(result)
-      setError('')
-    })
-    .catch((error: unknown) => {
-      if (!active) return
+        setTasks(result)
+        setError('')
+      })
+      .catch((error: unknown) => {
+        if (!active) return
 
-      setError(
-        error instanceof Error
-          ? error.message
-          : 'Could not load tasks',
-      )
-    })
-    .finally(() => {
-      if (active) {
-        setLoading(false)
-      }
-    })
+        setError(
+          error instanceof Error
+            ? error.message
+            : 'Could not load tasks',
+        )
+      })
+      .finally(() => {
+        if (active) {
+          setLoading(false)
+        }
+      })
 
-  return () => {
-    active = false
-  }
-}, [instance, account])
+    return () => {
+      active = false
+    }
+  }, [instance, account])
 
   async function handleSubmit(
     event: React.FormEvent<HTMLFormElement>,
@@ -137,6 +139,7 @@ useEffect(() => {
           item.id === task.id ? updated : item,
         ),
       )
+
     } catch (error) {
       setError(
         error instanceof Error
@@ -213,6 +216,7 @@ useEffect(() => {
           <p className="text-sm text-gray-500">
             Total tasks
           </p>
+
           <p className="mt-2 text-2xl font-semibold">
             {tasks.length}
           </p>
@@ -222,6 +226,7 @@ useEffect(() => {
           <p className="text-sm text-gray-500">
             Pending
           </p>
+
           <p className="mt-2 text-2xl font-semibold">
             {tasks.length - completed}
           </p>
@@ -231,6 +236,7 @@ useEffect(() => {
           <p className="text-sm text-gray-500">
             Completed
           </p>
+
           <p className="mt-2 text-2xl font-semibold">
             {completed}
           </p>
@@ -320,6 +326,7 @@ useEffect(() => {
         </form>
 
         <div className="overflow-x-auto">
+
           <table className="w-full text-left text-sm">
 
             <thead className="border-b border-gray-200 bg-gray-50">
@@ -335,16 +342,24 @@ useEffect(() => {
 
               {loading ? (
                 <tr>
-                  <td colSpan={4} className="p-6 text-center text-gray-500">
+                  <td
+                    colSpan={4}
+                    className="p-6 text-center text-gray-500"
+                  >
                     Loading tasks...
                   </td>
                 </tr>
+
               ) : tasks.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className="p-6 text-center text-gray-500">
+                  <td
+                    colSpan={4}
+                    className="p-6 text-center text-gray-500"
+                  >
                     No tasks available.
                   </td>
                 </tr>
+
               ) : (
                 tasks.map(task => (
                   <tr
@@ -387,6 +402,7 @@ useEffect(() => {
 
                     <td className="p-3">
                       <div className="flex gap-3">
+
                         <button
                           disabled={busy}
                           onClick={() => startEdit(task)}
@@ -402,6 +418,7 @@ useEffect(() => {
                         >
                           Delete
                         </button>
+
                       </div>
                     </td>
 
@@ -412,30 +429,12 @@ useEffect(() => {
             </tbody>
 
           </table>
+
         </div>
 
       </section>
 
-      <section className="rounded-md border border-gray-200 bg-white p-6">
-
-        <div className="mb-4 flex items-center justify-between">
-          <h3 className="text-lg font-semibold">
-            Documents
-          </h3>
-
-          <button
-            disabled
-            className="rounded border border-gray-300 px-4 py-2 text-sm disabled:opacity-50"
-          >
-            Upload file
-          </button>
-        </div>
-
-        <p className="py-6 text-center text-sm text-gray-500">
-          No documents uploaded.
-        </p>
-
-      </section>
+      <Documents />
 
     </main>
   )
