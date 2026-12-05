@@ -1,0 +1,35 @@
+
+name: AWS OIDC Verification
+
+on:
+  push:
+    branches:
+      - main
+
+  pull_request:
+    branches:
+      - main
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  aws-oidc:
+    name: Verify AWS OIDC Connection
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6.3.2
+        with:
+          role-to-assume: ${{ github.event_name == 'pull_request' && 'arn:aws:iam::163543822001:role/cloud-study-planner-github-plan' || 'arn:aws:iam::163543822001:role/cloud-study-planner-github-deploy' }}
+          aws-region: eu-north-1
+          role-session-name: GitHubActions-OIDC-Test
+          role-duration-seconds: 900
+          allowed-account-ids: "163543822001"
+
+      - name: Verify AWS identity
+        run: aws sts get-caller-identity
