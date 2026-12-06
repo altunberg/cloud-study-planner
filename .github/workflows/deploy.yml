@@ -1,0 +1,151 @@
+
+name: Production Deployment
+
+on:
+  push:
+    branches:
+      - main
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-deployment
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy Multi-Cloud Application
+    runs-on: ubuntu-latest
+
+    if: github.ref == 'refs/heads/main'
+
+    permissions:
+      contents: read
+      id-token: write
+
+    env:
+      VITE_ENTRA_TENANT_ID: "548ab279-f9be-4766-bbbb-5dc1935829c3"
+      VITE_ENTRA_CLIENT_ID: "2a37ba4b-3a41-49c3-9927-8501254c04f5"
+      VITE_ENTRA_API_SCOPE: "api://e177539d-c6a2-43e3-b6d2-fbe0c45220ef/access_as_user"
+      VITE_API_URL: "https://iyuegxbghj.execute-api.eu-north-1.amazonaws.com"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: npm ci
+
+      - name: Backend typecheck
+        working-directory: backend
+        run: npm run typecheck
+
+      - name: Backend tests
+        working-directory: backend
+        run: npm test
+
+      - name: Build backend
+        working-directory: backend
+        run: npm run build
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Frontend lint
+        working-directory: frontend
+        run: npm run lint
+
+      - name: Build frontend
+        working-directory: frontend
+        run: npm run build
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.17.2"
+
+      - name: Authenticate AWS using OIDC
+        uses: aws-actions/configure-aws-credentials@v6.3.2
+        with:
+          role-to-assume: arn:aws:iam::163543822001:role/cloud-study-planner-github-deploy
+          aws-region: eu-north-1
+          role-duration-seconds: 1800
+
+      - name: Initialize AWS Terraform
+        working-directory: infra/aws
+        run: terraform init -input=false
+
+      - name: AWS Terraform Plan
+        working-directory: infra/aws
+        run: terraform plan -input=false -out=deployment.tfplan
+
+      - name: Check deployment plan
+        working-directory: infra/aws
+        run: |
+          terraform show -json deployment.tfplan | jq -e '
+            all(.resource_changes[]?;
+              .mode == "data" or
+              .change.actions == ["no-op"] or
+              (
+                .type == "aws_lambda_function" and
+                (
+                  .name == "backend" or
+                  .name == "processor"
+                ) and
+                .change.actions == ["update"]
+              )
+            )
+          ' > /dev/null
+
+      - name: AWS Terraform Apply
+        working-directory: infra/aws
+        run: terraform apply -input=false deployment.tfplan
+
+      - name: Authenticate Azure using OIDC
+        uses: azure/login@v2
+        with:
+          client-id: "5f5177c1-a867-422f-9be4-61087216849e"
+          tenant-id: "548ab279-f9be-4766-bbbb-5dc1935829c3"
+          subscription-id: "77ca67ff-5bbb-48cf-993e-a3d71266c12e"
+
+      - name: Install SWA CLI
+        run: npm install -g @azure/static-web-apps-cli
+
+      - name: Deploy frontend to Azure
+        working-directory: frontend
+        shell: bash
+        run: |
+          TOKEN=$(az staticwebapp secrets list \
+            --name cloud-study-planner-web \
+            --resource-group cloud-study-planner-rg \
+            --query properties.apiKey \
+            --output tsv)
+
+          if [ -z "$TOKEN" ]; then
+            echo "Deployment token could not be retrieved"
+            exit 1
+          fi
+
+          echo "::add-mask::$TOKEN"
+
+          SWA_CLI_DEPLOYMENT_TOKEN="$TOKEN" \
+            swa deploy ./dist --env production
+
+          unset TOKEN
+
+      - name: Verify frontend availability
+        run: |
+          curl --fail --silent --show-error \
+            --retry 5 --retry-delay 5 \
+            https://calm-cliff-042126f0f.3.azurestaticapps.net/ \
+            --output /dev/null

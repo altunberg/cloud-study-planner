@@ -44,7 +44,7 @@ resource "azuread_application" "frontend" {
   sign_in_audience = "AzureADMyOrg"
 
   owners = [
-    data.azuread_client_config.current.object_id
+    "b77536be-f592-44b7-8da7-640af6c18020"
   ]
 
 
