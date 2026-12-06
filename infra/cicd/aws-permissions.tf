@@ -7,6 +7,10 @@ locals {
   azure_state_arn = "${local.state_bucket_arn}/azure/terraform.tfstate"
 }
 
+# ==========================================
+# DEPLOY ROLE - TERRAFORM STATE
+# ==========================================
+
 resource "aws_iam_role_policy" "github_deploy_state" {
   name = "terraform-state-access"
   role = aws_iam_role.github_deploy.id
@@ -67,6 +71,10 @@ resource "aws_iam_role_policy" "github_deploy_state" {
   })
 }
 
+# ==========================================
+# DEPLOY ROLE - LAMBDA DEPLOYMENT
+# ==========================================
+
 resource "aws_iam_role_policy" "github_deploy_lambda" {
   name = "application-lambda-deployment"
   role = aws_iam_role.github_deploy.id
@@ -96,6 +104,9 @@ resource "aws_iam_role_policy" "github_deploy_lambda" {
   })
 }
 
+# ==========================================
+# DEPLOY ROLE - TERRAFORM RESOURCE REFRESH
+# ==========================================
 
 resource "aws_iam_role_policy" "github_deploy_refresh" {
   name = "terraform-resource-refresh"
@@ -202,6 +213,9 @@ resource "aws_iam_role_policy" "github_deploy_refresh" {
   })
 }
 
+# ==========================================
+# PLAN ROLE - TERRAFORM STATE
+# ==========================================
 
 resource "aws_iam_role_policy" "github_plan_state" {
   name = "terraform-plan-state-access"
@@ -213,19 +227,27 @@ resource "aws_iam_role_policy" "github_plan_state" {
     Statement = [
       {
         Effect = "Allow"
-        Action = ["s3:ListBucket"]
+
+        Action = [
+          "s3:ListBucket"
+        ]
 
         Resource = local.state_bucket_arn
 
         Condition = {
           StringLike = {
-            "s3:prefix" = ["aws/*"]
+            "s3:prefix" = [
+              "aws/*"
+            ]
           }
         }
       },
       {
         Effect = "Allow"
-        Action = ["s3:GetObject"]
+
+        Action = [
+          "s3:GetObject"
+        ]
 
         Resource = local.aws_state_arn
       },
@@ -244,11 +266,19 @@ resource "aws_iam_role_policy" "github_plan_state" {
   })
 }
 
+# ==========================================
+# PLAN ROLE - RESOURCE REFRESH
+# ==========================================
+
 resource "aws_iam_role_policy" "github_plan_refresh" {
   name   = "terraform-plan-resource-refresh"
   role   = aws_iam_role.github_plan.id
   policy = aws_iam_role_policy.github_deploy_refresh.policy
 }
+
+# ==========================================
+# PLAN ROLE - LAMBDA READ
+# ==========================================
 
 resource "aws_iam_role_policy" "github_plan_lambda" {
   name = "terraform-plan-lambda-read"
@@ -277,4 +307,64 @@ resource "aws_iam_role_policy" "github_plan_lambda" {
   })
 }
 
+# ==========================================
+# ADDITIONAL REFRESH PERMISSIONS
+# ==========================================
 
+locals {
+  additional_refresh_policy = jsonencode({
+    Version = "2012-10-17"
+
+    Statement = [
+      {
+        Sid    = "ReadLambdaVersions"
+        Effect = "Allow"
+
+        Action = [
+          "lambda:ListVersionsByFunction",
+          "lambda:GetFunctionCodeSigningConfig"
+        ]
+
+        Resource = [
+          "arn:aws:lambda:eu-north-1:163543822001:function:cloud-study-planner-backend",
+          "arn:aws:lambda:eu-north-1:163543822001:function:cloud-study-planner-processor"
+        ]
+      },
+      {
+        Sid    = "ReadAnalyticsSecretPolicy"
+        Effect = "Allow"
+
+        Action = [
+          "secretsmanager:GetResourcePolicy"
+        ]
+
+        Resource = "arn:aws:secretsmanager:eu-north-1:163543822001:secret:cloud-study-planner/analytics-*"
+      },
+      {
+        Sid    = "VerifyDocumentBucket"
+        Effect = "Allow"
+
+        Action = [
+          "s3:ListBucket",
+          "s3:GetBucketLocation",
+          "s3:GetBucketTagging",
+          "s3:ListTagsForResource"
+        ]
+
+        Resource = "arn:aws:s3:::cloud-study-planner-documents-163543822001"
+      }
+    ]
+  })
+}
+
+resource "aws_iam_role_policy" "github_deploy_additional_refresh" {
+  name   = "terraform-additional-refresh"
+  role   = aws_iam_role.github_deploy.id
+  policy = local.additional_refresh_policy
+}
+
+resource "aws_iam_role_policy" "github_plan_additional_refresh" {
+  name   = "terraform-additional-refresh"
+  role   = aws_iam_role.github_plan.id
+  policy = local.additional_refresh_policy
+}
