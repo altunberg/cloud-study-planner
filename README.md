@@ -236,7 +236,19 @@ authentication, analytics, testing, and project documentation.
 
 ## Demo Video
 
-[Video URL pending recording and upload]. Follow the [9:30 demo script](docs/demo-script.md). Share the private GitHub repository and the video link with the instructor using approved access.
+[Watch the Cloud Study Planner demo on YouTube](https://youtu.be/iNJPyiQ9Jhg) (7 min 46 sec, unlisted, Turkish).
+
+| Start | Topic |
+| --- | --- |
+| 00:00 | Project and multi-cloud architecture |
+| 00:54 | Microsoft Entra ID sign-in |
+| 01:33 | Tasks and DynamoDB persistence |
+| 02:21 | Private S3 uploads, Lambda trigger and CloudWatch logs |
+| 03:48 | GA4 Realtime and analytics consent |
+| 04:26 | Terraform and remote state |
+| 05:39 | Pull request checks, reviewed AWS plan, deployment and OIDC |
+| 06:19 | Secrets Manager and API access control |
+| 06:52 | Costs, budget alerts and cleanup plan |
 
 ## Resource Cleanup
 
