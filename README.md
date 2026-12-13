@@ -13,7 +13,7 @@ Cloud Study Planner is a small multi-cloud web application for Akdeniz Universit
 
 ## Live Application
 
-[Open the Azure Static Web App](https://calm-cliff-042126f0f.3.azurestaticapps.net/). Access to tasks and documents requires an authorized tenant account. The current live baseline was deployed from [PR #2](https://github.com/altunberg/cloud-study-planner/pull/2). This branch adds browser analytics, file signature checks and CI changes. Those changes need an approved rollout and production verification.
+[Open the Azure Static Web App](https://calm-cliff-042126f0f.3.azurestaticapps.net/). Access to tasks and documents requires an authorized tenant account. [PR #3](https://github.com/altunberg/cloud-study-planner/pull/3) deployed browser analytics, file signature checks and the updated pipeline. The production smoke checks confirmed the new frontend bundle, protected API responses and the allowed origin.
 
 ## Assignment Requirements and Compliance
 
@@ -23,9 +23,9 @@ Cloud Study Planner is a small multi-cloud web application for Akdeniz Universit
 | Event-driven function and private object storage | Direct presigned browser uploads to S3 produce object-created notifications. A separate Lambda validates the object and records the outcome. |
 | Entra authentication and API token validation | MSAL obtains a scoped token. API Gateway checks the issuer, audience, validity and delegated scope. |
 | Secure secrets | The API Lambda reads its GA4 Measurement Protocol credential from AWS Secrets Manager. The frontend uses a public measurement ID. |
-| Frontend GA4 custom event | This branch emits `document_upload_completed` after a successful upload and browser opt-in. Production rollout and GA4 Realtime evidence are pending. |
+| Frontend GA4 custom event | The deployed frontend emits `document_upload_completed` after a successful upload and browser opt-in. GA4 Realtime evidence is pending an authorized demo session. |
 | Terraform and remote state | Four Terraform roots use separate keys in the same private, encrypted, versioned S3 bucket. See the documented manual exceptions. |
-| PR checks, Terraform plan, merge deployment and OIDC | [PR #2 checks](https://github.com/altunberg/cloud-study-planner/pull/2/checks) and [the production run](https://github.com/altunberg/cloud-study-planner/actions/runs/47662091701) establish the baseline. The reviewed PR Plan workflow in this branch needs the AWS trust migration before live use. |
+| PR checks, Terraform plan, merge deployment and OIDC | [PR #3 checks](https://github.com/altunberg/cloud-study-planner/pull/3/checks), the reviewed transition plan, and [the production run](https://github.com/altunberg/cloud-study-planner/actions/runs/49098518703) cover the final release. |
 | Budget alerts and USD 30 project limit | Both providers had USD 5 monthly alerts at audit time. The full-period bill and screenshots are pending. |
 
 ## Architecture Diagram
@@ -150,11 +150,11 @@ flowchart LR
   Manual["Authorized operator · bootstrap, Azure, CI/CD and non-code AWS changes"] --> State
 ```
 
-The diagram describes this branch's workflows. For baseline evidence use the [AWS Plan run](https://github.com/altunberg/cloud-study-planner/actions/runs/47661873104), [OIDC run](https://github.com/altunberg/cloud-study-planner/actions/runs/47662091754) and [production deployment](https://github.com/altunberg/cloud-study-planner/actions/runs/47662091701). Azure, bootstrap and CI/CD provisioning remain operator-run. The assignment specifies Terraform provisioning and automated application deployment. Validate-only Azure PR coverage is a grading clarification if the instructor expects a plan for every root.
+For pipeline evidence use the [AWS Plan run](https://github.com/altunberg/cloud-study-planner/actions/runs/47661873104), [OIDC verification](https://github.com/altunberg/cloud-study-planner/actions/runs/49098518626) and [final production deployment](https://github.com/altunberg/cloud-study-planner/actions/runs/49098518703). Azure, bootstrap and CI/CD provisioning remain operator-run. Azure PR coverage runs Terraform Validate.
 
 ## OIDC Authentication
 
-AWS Plan and Deploy use separate role policies. The reviewed Plan checks the repository-owner comment against the exact open PR head SHA and runs using a default-branch workflow. The new AWS trust subject must be applied before this replaces legacy PR federation. The deploy role updates code on two existing Lambda functions. The branch removes its unused Azure state access. Azure federates the `main` workflow to an Entra service principal, then retrieves and masks the SWA deployment credential. See [rollout and permission boundaries](docs/deployment.md#reviewed-pr-plan-and-production-deployment).
+AWS Plan and Deploy use separate role policies. The reviewed Plan checks the repository-owner comment against the open PR head SHA and runs using the default-branch workflow. The AWS trust migration scoped the Plan role to `main` and removed Azure state access from the Deploy role. The Deploy role updates code on two existing Lambda functions. Azure federates the `main` workflow to an Entra service principal, then retrieves and masks the SWA deployment credential. [Rollout and permission boundaries](docs/deployment.md#reviewed-pr-plan-and-production-deployment)
 
 ## Prerequisites
 
@@ -194,7 +194,7 @@ Keep write access limited to trusted maintainers. Use reviewed changes for workf
 
 | Item | Reason and evidence |
 | --- | --- |
-| AWS and Azure budgets | Account and subscription billing controls are configured by the account owner before infrastructure. Alert thresholds were observed. Their original creation timestamps are pending evidence. |
+| AWS and Azure budgets | The account owner configured these billing controls. AWS CloudTrail records the project budget before the state bucket was created. The Azure budget creation timestamp is pending evidence. |
 | GA4 property, Web stream, Enhanced measurement and Measurement Protocol credential | Admin configuration in the existing reporting property. The stream must have Enhanced measurement off before browser rollout. |
 | Secret value | Entered securely outside Terraform so its value stays out of declarative files and Terraform state. Terraform manages the container and IAM. |
 | First state bootstrap and migration | An operator creates the S3 backend with Terraform using local state, then migrates it. Maintaining a private remote state store requires this initial handoff. |
@@ -207,7 +207,7 @@ Keep write access limited to trusted maintainers. Use reviewed changes for workf
 - A valid presigned POST can be reused until it expires. Signature checks validate an ETag-consistent sample, while download still resolves the current object key. Binding downloads to an immutable verified version would require S3 versioning, version-aware processing and additional permission review.
 - A failed or abandoned upload can leave a pending metadata record. Browser polling stops and users can request another check. Retention and reconciliation belong in later operational work.
 - Analytics is best effort. Browser blockers can block optional reporting. Repeated create requests are separate task creations. Independent cloud deployments can leave different versions active after a partial failure.
-- The latest publicly accessible application endpoint still needs a rehearsal after the approved rollout of this branch.
+- The final release still needs an authenticated rehearsal for the recording, including GA4 Realtime evidence.
 
 ## Team Contributions
 

@@ -26,7 +26,7 @@ Rates come from the [AWS Price List service](https://docs.aws.amazon.com/awsacco
 
 ## Budget monitoring
 
-Both providers had monthly USD 5 budget alerts on December 6, 2026. AWS had actual and forecast email thresholds. Azure subscription-level actual thresholds were 50%, 80% and 100%. The observed budget-period indicators were **AWS USD 0.009** and **Azure USD 0.00**. Obtain dated budget configuration evidence to establish that alerts preceded provisioning. These alerts notify the owner and do not enforce a hard cap.
+Both providers had monthly USD 5 budget alerts. AWS had actual and forecast email thresholds. Azure subscription-level actual thresholds were 50%, 80% and 100%. AWS CloudTrail recorded the project budget creation on December 5, 2026 at 12:25:26 Turkey time. The state bucket was created at 12:44:43 Turkey time the same day. The Azure budget creation timestamp still needs evidence. The December 13 budget views showed **AWS USD 0.096** and **Azure USD 0.00** for the current budget period. Project-scoped billing evidence is still pending. The alerts notify the owner of threshold crossings.
 
 ## Actual project costs
 
