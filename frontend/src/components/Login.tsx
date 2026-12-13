@@ -19,34 +19,30 @@ export default function Login() {
   }
 
   return (
-    <main className="flex flex-1 items-center justify-center px-4 py-12">
-      <section className="w-full max-w-sm rounded-md border border-gray-200 bg-white p-8">
-
-        <h2 className="mb-3 text-2xl font-semibold">
-          Sign in
-        </h2>
-
-        <p className="mb-6 text-sm leading-relaxed text-gray-600">
-          Sign in to manage your study tasks and documents.
+    <main className="flex flex-1 items-center justify-center px-4 py-8">
+      <section className="w-full max-w-sm rounded-2xl border border-[#dce5dc] bg-white p-7 sm:p-9">
+        <h2 className="text-2xl font-semibold tracking-tight">Sign in to Study Planner</h2>
+        <p className="mt-2 text-sm leading-6 text-slate-600">
+          Use your university account to access your tasks and files.
         </p>
-
-        {error && (
-          <p className="mb-4 text-sm text-red-600">
-            {error}
-          </p>
-        )}
-
+        {error && <p role="alert" className="mt-4 text-sm text-red-700">{error}</p>}
         <button
           type="button"
           onClick={handleLogin}
           disabled={inProgress !== InteractionStatus.None}
-          className="w-full rounded bg-blue-600 px-4 py-3 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+          className="mt-6 flex min-h-12 w-full items-center justify-center gap-3 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-60"
         >
-          {inProgress === InteractionStatus.None
-            ? 'Sign in with Microsoft'
-            : 'Please wait...'}
+          <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5">
+            <path fill="#f25022" d="M0 0h11v11H0z" />
+            <path fill="#7fba00" d="M13 0h11v11H13z" />
+            <path fill="#00a4ef" d="M0 13h11v11H0z" />
+            <path fill="#ffb900" d="M13 13h11v11H13z" />
+          </svg>
+          {inProgress === InteractionStatus.None ? 'Sign in with Microsoft' : 'Signing in…'}
         </button>
-
+        <a href="/" className="mt-6 inline-block text-sm text-teal-800 hover:underline">
+          ← Back to home
+        </a>
       </section>
     </main>
   )

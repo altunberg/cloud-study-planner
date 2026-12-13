@@ -81,7 +81,8 @@ resource "aws_iam_role_policy" "backend_documents" {
         Action = [
           "dynamodb:Query",
           "dynamodb:GetItem",
-          "dynamodb:PutItem"
+          "dynamodb:PutItem",
+          "dynamodb:DeleteItem"
         ]
 
         Resource = aws_dynamodb_table.documents.arn
@@ -103,7 +104,8 @@ resource "aws_iam_role_policy" "backend_storage" {
 
         Action = [
           "s3:PutObject",
-          "s3:GetObject"
+          "s3:GetObject",
+          "s3:DeleteObject"
         ]
 
         Resource = "${aws_s3_bucket.documents.arn}/documents/*"

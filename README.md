@@ -8,7 +8,9 @@ Cloud Study Planner is a small multi-cloud web application for Akdeniz Universit
 
 - Sign in with a Microsoft Entra ID account authorized by the course tenant.
 - Create, edit, complete, list and delete study tasks.
+- Filter coursework by completion and track overall progress.
 - Upload PDF, PNG and JPEG files up to 5 MiB, follow processing status and download READY files.
+- Delete a personal study file after confirmation. Existing installations need the [deletion rollout](docs/deployment.md#document-deletion-rollout).
 - Choose whether to share the browser's successful-upload event with Google Analytics.
 
 ## Live Application
@@ -23,10 +25,10 @@ Cloud Study Planner is a small multi-cloud web application for Akdeniz Universit
 | Event-driven function and private object storage | Direct presigned browser uploads to S3 produce object-created notifications. A separate Lambda validates the object and records the outcome. |
 | Entra authentication and API token validation | MSAL obtains a scoped token. API Gateway checks the issuer, audience, validity and delegated scope. |
 | Secure secrets | The API Lambda reads its GA4 Measurement Protocol credential from AWS Secrets Manager. The frontend uses a public measurement ID. |
-| Frontend GA4 custom event | The deployed frontend emits `document_upload_completed` after a successful upload and browser opt-in. GA4 Realtime evidence is pending an authorized demo session. |
+| Frontend GA4 custom event | Verified live on December 13, 2026. [GA4 Realtime](#ga4-realtime-verification) showed one `document_upload_completed` event after an opted-in browser upload. |
 | Terraform and remote state | Four Terraform roots use separate keys in the same private, encrypted, versioned S3 bucket. See the documented manual exceptions. |
 | PR checks, Terraform plan, merge deployment and OIDC | [PR #3 checks](https://github.com/altunberg/cloud-study-planner/pull/3/checks), the reviewed transition plan, and [the production run](https://github.com/altunberg/cloud-study-planner/actions/runs/49098518703) cover the final release. |
-| Budget alerts and USD 30 project limit | Both providers had USD 5 monthly alerts at audit time. The full-period bill and screenshots are pending. |
+| Budget alerts and USD 30 project limit | Both providers have monthly USD 5 alerts. [Reported net cost](#estimated-and-actual-cloud-costs) through December 13 was USD 0.00 at account level. Final reconciliation remains open. |
 
 ## Architecture Diagram
 
@@ -110,7 +112,11 @@ Terraform creates the analytics secret container. An authorized operator stages 
 | Backend Measurement Protocol | `task_created` and `task_completed`. Completion is emitted for an atomic incomplete-to-complete update. Backend reporting is best effort and independent of the browser preference. Synthetic IDs support event counts and have no meaning as unique-user or session counts. |
 | Secrets Manager | Runtime credentials are used by the backend sender. `VITE_GA4_MEASUREMENT_ID` and `VITE_GA4_ALLOWED_ORIGIN` are the only analytics settings needed for the browser build. |
 
-Set the stream's Enhanced measurement to off before rollout, then follow the [Realtime verification procedure](docs/deployment.md#ga4-and-secrets-manager). Google HTTP acceptance of a Measurement Protocol request confirms transport. Use GA4 Realtime to verify report ingestion. [Google tag consent](https://developers.google.com/tag-platform/security/guides/consent) · [Measurement Protocol validation](https://developers.google.com/analytics/devguides/collection/protocol/ga4/validating-events)
+### GA4 Realtime verification
+
+On December 13, 2026, the project owner observed **one** `document_upload_completed` event in GA4 Realtime for the production Web stream. This confirms that the browser event reached the report. The event tracks S3 upload acceptance. The processor records `READY` separately. The [GA4 Realtime screenshot](docs/evidence/ga4-realtime.png) also shows one `task_created` and one `task_completed` event in the event count panel on the right.
+
+For a new deployment, turn off Enhanced measurement, then follow the [Realtime verification procedure](docs/deployment.md#ga4-and-secrets-manager). Google HTTP acceptance of a Measurement Protocol request confirms transport. Use GA4 Realtime to verify report ingestion. [Google tag consent](https://developers.google.com/tag-platform/security/guides/consent) · [Measurement Protocol validation](https://developers.google.com/analytics/devguides/collection/protocol/ga4/validating-events)
 
 ## Terraform Infrastructure as Code
 
@@ -180,7 +186,20 @@ Build and test from the corresponding project directories. For local sign-in, co
 
 ## Estimated and Actual Cloud Costs
 
-The modeled monthly cost is **USD 1.67 gross** or **about USD 0.41** if the stated AWS free allowances are available. The AWS and Azure budget indicators observed on December 6, 2026 were USD 0.009 and USD 0.00. Billing screenshots and a project-period total are pending. [Regional pricing and actual-cost evidence checklist](docs/costs.md)
+The modeled monthly cost is **USD 1.67 gross** or **about USD 0.41** if the stated AWS free allowances are available. See the [monthly estimate and regional rates](docs/costs.md#estimated-monthly-cost).
+
+**December 1–13, 2026 · USD 0.00 combined net reported to date.** These account-level figures reflect the reports available on December 13. They may include unrelated activity and exclude delayed charges. The final invoice and project-only total remain open.
+
+| Report | Result as of December 13, 2026 |
+| --- | --- |
+| [AWS Cost Explorer](docs/costs.md#aws-cost-explorer) | Displayed total -$0.00 across 10 services. Gross charges and credits cannot be separated from this figure. |
+| [Azure Cost Analysis](docs/costs.md#azure-cost-analysis) | No cost reported during this period. |
+| [Azure Billing Summary](docs/costs.md#azure-billing-summary) | $0.00 due, $200.00 in remaining credits and $0.00 in used credits. |
+
+**Billing screenshots**
+
+- [Azure Cost Analysis · December 1–13, 2026](docs/evidence/azure-cost-analysis.png) shows no reported cost for the period.
+- [AWS Cost Explorer · December 1–13, 2026](docs/evidence/aws-cost-explorer.png) shows a rounded total of -$0.00 across 10 services. The owner checked the Azure Billing Summary separately.
 
 ## Budget Monitoring
 
@@ -207,7 +226,7 @@ Keep write access limited to trusted maintainers. Use reviewed changes for workf
 - A valid presigned POST can be reused until it expires. Signature checks validate an ETag-consistent sample, while download still resolves the current object key. Binding downloads to an immutable verified version would require S3 versioning, version-aware processing and additional permission review.
 - A failed or abandoned upload can leave a pending metadata record. Browser polling stops and users can request another check. Retention and reconciliation belong in later operational work.
 - Analytics is best effort. Browser blockers can block optional reporting. Repeated create requests are separate task creations. Independent cloud deployments can leave different versions active after a partial failure.
-- The final release still needs an authenticated rehearsal for the recording, including GA4 Realtime evidence.
+- Before recording, rehearse the authenticated task and document flows and check that the Realtime report is visible without exposing personal data.
 
 ## Team Contributions
 

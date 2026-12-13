@@ -20,7 +20,7 @@ The model uses 730 hours, 2,000 HTTP API requests and corresponding Lambda calls
 | Existing Entra tenant and standard GA4 | No incremental identity or Analytics upgrade in this scenario | 0.00000 |
 | **Gross per month** | **Before allowances, credits and tax** | **1.67** |
 
-The AWS published allowances for Lambda, DynamoDB Standard provisioned capacity and storage, CloudWatch Logs, and internet egress can cover approximately **USD 1.26** under this workload if the account is eligible and has unused allowances. DynamoDB's gross column uses the marginal paid rate before the free capacity tier. The **conditional payable estimate is about USD 0.41 per month**, before tax, with those allowances and no credits. The conservative gross estimate is **USD 1.67 per month**. Student credit balance, short-term offers and Secrets Manager trial eligibility are pending billing evidence. No credits or trial discounts have been subtracted.
+The AWS published allowances for Lambda, DynamoDB Standard provisioned capacity and storage, CloudWatch Logs, and internet egress can cover approximately **USD 1.26** under this workload if the account is eligible and has unused allowances. DynamoDB's gross column uses the marginal paid rate before the free capacity tier. The **conditional payable estimate is about USD 0.41 per month**, before tax, with those allowances and no credits. The conservative gross estimate is **USD 1.67 per month**. The estimate excludes credits and trial discounts. AWS trial eligibility and actual credit usage remain unverified.
 
 Rates come from the [AWS Price List service](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/price-changes.html) and Stockholm offer files for [API Gateway](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonApiGateway/current/eu-north-1/index.json), [Lambda](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSLambda/current/eu-north-1/index.json), [DynamoDB](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonDynamoDB/current/eu-north-1/index.json), [S3](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/eu-north-1/index.json), [transfer](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSDataTransfer/current/eu-north-1/index.json), [Secrets Manager](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSSecretsManager/current/eu-north-1/index.json) and [CloudWatch](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonCloudWatch/current/eu-north-1/index.json). Compare the official [CloudWatch price page](https://aws.amazon.com/cloudwatch/pricing/), [DynamoDB price page](https://aws.amazon.com/dynamodb/pricing/), and [Azure Static Web Apps Free price page](https://azure.microsoft.com/en-us/pricing/details/app-service/static/).
 
@@ -33,22 +33,26 @@ Both providers had monthly USD 5 budget alerts. AWS had actual and forecast emai
 | AWS | CloudTrail recorded `CreateBudget` on December 5, 2026 at 12:25:26 Turkey time. | S3 recorded state bucket creation at 12:44:43 the same day. |
 | Azure | The Activity Log recorded a successful write to the current budget on December 4, 2026 at 16:36:05 Turkey time. | The first recorded project resource group write was December 5, 2026 at 19:25:31 Turkey time. |
 
-The December 13 budget views showed **AWS USD 0.096** and **Azure USD 0.00** for the current budget period. Project-scoped billing evidence is still pending. The alerts notify the owner of threshold crossings.
+The December 13 budget dashboards showed USD 0.096 for AWS and USD 0.00 for Azure. These indicators track alert thresholds. The available reports do not explain the difference between the AWS budget indicator and the rounded Cost Explorer net figure. The combined net figure therefore excludes the separate budget indicator.
 
-## Actual project costs
+## Reported costs through December 13, 2026
 
-| Evidence | Value |
-| --- | --- |
-| Project start date | [First project resource creation date pending evidence] |
-| Cost reporting cutoff | [End date and time zone pending] |
-| AWS project scope | [Dedicated account or attributable services, tags and resources] |
-| Azure project scope | [Subscription and project resource group, plus any other attributable items] |
-| AWS gross / verified credits / payable | [Pending Cost Explorer or Bills export] |
-| Azure gross / verified credits / payable | [Pending Cost Analysis export and credit statement] |
-| Combined actual cost in USD | [Pending reconciled total] |
-| Actual AWS cost screenshot | [Add approved, redacted screenshot] |
-| Actual Azure cost screenshot | [Add approved, redacted screenshot] |
+The project owner checked the account-level reports on December 13, 2026. For December 1–13, the **combined reported net amount was USD 0.00** at displayed precision. This interim figure is below the USD 30 assignment limit. Account scope can include other workloads, and late charges can change the total. A final project-only amount requires reconciliation after cleanup.
 
-1. In **AWS Billing and Cost Management → Cost Explorer**, set a custom range from first project provisioning through recording or cleanup. Group by **Service** and filter to project tags or the dedicated account. Reconcile untagged items using **Bills** and check **Credits** separately. Save the chart and keep a private CSV for reconciliation.
-2. In **Azure Cost Management + Billing → Cost Management → Cost analysis**, select the correct subscription, use the same range and filter to `cloud-study-planner-rg`. Use the **Actual cost** metric and check any attributable costs outside that resource group. Capture the chart and use the billing account's credits view if supported.
-3. Capture the date range, scope, currency and totals. In both providers capture the budget settings separately. Redact contacts and account identifiers. Add the real screenshots as relative links after review. Recheck delayed charges after cleanup. The USD 30 requirement remains pending until the full-period costs are reconciled.
+### AWS Cost Explorer
+
+The [AWS Cost Explorer screenshot](evidence/aws-cost-explorer.png) shows a rounded total of **-$0.00** across **10 services** for December 1–13, 2026, with no filters applied. The displayed amount cannot establish an exact zero balance, the gross cost of usage, the value of credits applied or which services belonged to the project. The monthly estimate above cannot supply those missing amounts.
+
+### Azure Cost Analysis
+
+The [billing account view for December 1–13](evidence/azure-cost-analysis.png) displayed “No cost reported during this period.” This records what the dashboard showed at the cutoff. Costs may appear later.
+
+### Azure Billing Summary
+
+On December 13 the owner reported **$0.00 due**, **$200.00 remaining credits** and **$0.00 used credits**. These are account balances. The remaining credit balance does not reduce the reported AWS amount.
+
+## Evidence and final reconciliation
+
+The two billing screenshots are cropped to omit account navigation and contact details. The Azure Billing Summary balances are owner-reported. The Azure screenshot shows the billing account scope. The budget alert applies at subscription scope.
+
+After recording and cleanup, check for delayed charges through the last day of usage. Compare AWS Bills and Credits with Cost Explorer by service and project tags. Check Azure Cost Analysis for `cloud-study-planner-rg` and any project charges outside the group. Record attributable gross usage, verified credits and the combined payable amount against the USD 30 limit. Keep the dated snapshot above for comparison.

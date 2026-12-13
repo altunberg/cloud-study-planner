@@ -16,6 +16,7 @@ import {
 
 import {
   getDocuments,
+  deleteDocument,
   initializeUpload,
   getDocumentDownload,
   isValidDocument,
@@ -108,6 +109,16 @@ export async function handler(
       )
 
       return response(201, upload)
+    }
+
+    if (method === 'DELETE' && id && path === `/documents/${id}`) {
+      if (!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(id)) {
+        return response(404, { error: 'Document not found' })
+      }
+      const deleted = await deleteDocument(userId, id)
+      return deleted
+        ? response(200, { message: 'Document deleted' })
+        : response(404, { error: 'Document not found' })
     }
 
     // GET /documents/{id}/download
@@ -287,7 +298,7 @@ export async function handler(
       error.name === 'ConditionalCheckFailedException'
     ) {
       return response(404, {
-        error: 'Task not found',
+        error: event.rawPath.startsWith('/documents/') ? 'Document not found' : 'Task not found',
       })
     }
 

@@ -99,6 +99,12 @@ The current Azure deploy identity has resource-group Contributor. A narrower rol
 
 Personal private repositories grant collaborators write access. If the instructor needs read-only access, confirm that the instructor accepts an approved private course-organization repository as the submission copy. Use that organization's **Read** role and keep live OIDC credentials and bindings with the original deployment repository. Preserve the final reviewed commit and agree how to share evidence from private Actions runs. Obtain approval for copying or granting access. The original repository's visibility and ownership can stay unchanged. [Personal repository permission levels](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/repository-access-and-collaboration/permission-levels-for-a-personal-account-repository) · [Organization repository roles](https://docs.github.com/en/organizations/managing-user-access-to-your-organizations-repositories/managing-repository-roles/repository-roles-for-an-organization)
 
+## Document deletion rollout
+
+Before merging the deletion feature into an existing deployment, review a separate operator plan for the JWT-protected `DELETE /documents/{id}` route and the backend role's `s3:DeleteObject` and `dynamodb:DeleteItem` permissions. Limit them to the documents prefix and documents table. Obtain approval for the infrastructure changes first. The normal deployment gate will reject them. Keep the gate enabled and confirm the remaining deployment plan contains only allowed code updates.
+
+After deployment use a disposable test file. Verify that cancellation keeps it, another account cannot delete it, and confirmed deletion removes both the object and row. Refresh to verify the result. If S3 succeeds but the database operation fails, retry deletion. An in-flight upload or a reused signed form can leave an orphan object until reconciled. Avoid deleting while an upload is in flight.
+
 ## Production verification
 
 1. Open the production site and verify the SPA loads. From a terminal, request `/tasks` and `/documents` without a token. Expect HTTP 401. Use the deployed API URL already in project configuration.
