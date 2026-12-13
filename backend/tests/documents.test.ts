@@ -14,8 +14,26 @@ vi.mock('../src/database', () => ({
   DOCUMENTS_TABLE: 'test-documents',
 }))
 
-import { isValidDocument } from '../src/documents'
+import { getDocumentDownload, isValidDocument } from '../src/documents'
 import { MAX_FILE_SIZE } from '../src/storage'
+import { db } from '../src/database'
+
+describe('Document download scope', () => {
+  it('looks up the requested ID only in the caller partition', async () => {
+    vi.mocked(db.send).mockResolvedValueOnce({} as never)
+    await expect(getDocumentDownload('tenant:other', 'owner-document')).resolves.toBeNull()
+    expect(db.send).toHaveBeenLastCalledWith(expect.objectContaining({
+      input: expect.objectContaining({
+        Key: { userId: 'tenant:other', id: 'owner-document' },
+      }),
+    }))
+  })
+
+  it('does not sign an upload that is still pending', async () => {
+    vi.mocked(db.send).mockResolvedValueOnce({ Item: { status: 'PENDING' } } as never)
+    await expect(getDocumentDownload('tenant:owner', 'owner-document')).resolves.toBeNull()
+  })
+})
 
 describe('Document validation', () => {
 

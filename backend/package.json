@@ -7,8 +7,8 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "build": "npm run build:api && npm run build:processor",
-    "build:api": "esbuild src/handler.ts --bundle --platform=node --target=node22 --format=cjs --outfile=dist/index.js",
-    "build:processor": "esbuild src/fileProcessor.ts --bundle --platform=node --target=node22 --format=cjs --outfile=dist-processor/index.js"
+    "build:api": "esbuild src/handler.ts --bundle --platform=node --target=node22 --main-fields=module,main --format=cjs --outfile=dist/index.js",
+    "build:processor": "esbuild src/fileProcessor.ts --bundle --platform=node --target=node22 --main-fields=module,main --format=cjs --outfile=dist-processor/index.js"
   },
   "keywords": [],
   "author": "",

@@ -6,10 +6,6 @@ on:
     branches:
       - main
 
-  pull_request:
-    branches:
-      - main
-
   workflow_dispatch:
 
 permissions:
@@ -19,13 +15,14 @@ permissions:
 jobs:
   aws-oidc:
     name: Verify AWS OIDC Connection
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
 
     steps:
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v6.3.2
         with:
-          role-to-assume: ${{ github.event_name == 'pull_request' && 'arn:aws:iam::163543822001:role/cloud-study-planner-github-plan' || 'arn:aws:iam::163543822001:role/cloud-study-planner-github-deploy' }}
+          role-to-assume: arn:aws:iam::163543822001:role/cloud-study-planner-github-deploy
           aws-region: eu-north-1
           role-session-name: GitHubActions-OIDC-Test
           role-duration-seconds: 900
@@ -42,7 +39,7 @@ jobs:
 
     steps:
       - name: Login to Azure using OIDC
-        uses: azure/login@v2
+        uses: azure/login@v3.1.0
         with:
           client-id: "5f5177c1-a867-422f-9be4-61087216849e"
           tenant-id: "548ab279-f9be-4766-bbbb-5dc1935829c3"

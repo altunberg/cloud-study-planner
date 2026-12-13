@@ -4,7 +4,6 @@ locals {
 
   aws_state_arn = "${local.state_bucket_arn}/aws/terraform.tfstate"
 
-  azure_state_arn = "${local.state_bucket_arn}/azure/terraform.tfstate"
 }
 
 # ==========================================
@@ -32,8 +31,7 @@ resource "aws_iam_role_policy" "github_deploy_state" {
         Condition = {
           StringLike = {
             "s3:prefix" = [
-              "aws/*",
-              "azure/*"
+              "aws/*"
             ]
           }
         }
@@ -47,10 +45,7 @@ resource "aws_iam_role_policy" "github_deploy_state" {
           "s3:PutObject"
         ]
 
-        Resource = [
-          local.aws_state_arn,
-          local.azure_state_arn
-        ]
+        Resource = local.aws_state_arn
       },
       {
         Sid    = "ManageStateLocks"
@@ -62,10 +57,7 @@ resource "aws_iam_role_policy" "github_deploy_state" {
           "s3:DeleteObject"
         ]
 
-        Resource = [
-          "${local.aws_state_arn}.tflock",
-          "${local.azure_state_arn}.tflock"
-        ]
+        Resource = "${local.aws_state_arn}.tflock"
       }
     ]
   })

@@ -30,13 +30,15 @@ jobs:
       VITE_ENTRA_CLIENT_ID: "2a37ba4b-3a41-49c3-9927-8501254c04f5"
       VITE_ENTRA_API_SCOPE: "api://e177539d-c6a2-43e3-b6d2-fbe0c45220ef/access_as_user"
       VITE_API_URL: "https://iyuegxbghj.execute-api.eu-north-1.amazonaws.com"
+      VITE_GA4_MEASUREMENT_ID: ${{ vars.GA4_MEASUREMENT_ID || 'G-YXL81N5NFT' }}
+      VITE_GA4_ALLOWED_ORIGIN: ${{ vars.GA4_ALLOWED_ORIGIN || 'https://calm-cliff-042126f0f.3.azurestaticapps.net' }}
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: "24"
           cache: npm
@@ -47,6 +49,9 @@ jobs:
 
       - name: Run ESLint
         run: npm run lint
+
+      - name: Run frontend tests
+        run: npm test
 
       - name: Build frontend
         run: npm run build

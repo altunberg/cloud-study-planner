@@ -1,0 +1,98 @@
+name: Reviewed AWS Terraform Plan
+run-name: Reviewed AWS plan for PR #${{ github.event.issue.number }}
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions: {}
+
+jobs:
+  verify-review:
+    if: >-
+      github.event.issue.pull_request &&
+      github.event.comment.author_association == 'OWNER' &&
+      github.actor == github.repository_owner &&
+      github.triggering_actor == github.repository_owner &&
+      github.ref == 'refs/heads/main' &&
+      startsWith(github.event.comment.body, '/terraform-plan ')
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+    permissions:
+      pull-requests: read
+    outputs:
+      sha: ${{ steps.review.outputs.sha }}
+    steps:
+      - name: Verify the owner approved the current pull request head
+        id: review
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.issue.number }}
+          REVIEW_COMMENT: ${{ github.event.comment.body }}
+        run: |
+          if [[ ! "$REVIEW_COMMENT" =~ ^/terraform-plan\ ([0-9a-f]{40})$ ]]; then
+            echo "::error::Use /terraform-plan followed by the full reviewed commit SHA."
+            exit 1
+          fi
+          reviewed_sha=${BASH_REMATCH[1]}
+          pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER")
+          jq -e --arg sha "$reviewed_sha" \
+            '.state == "open" and .base.ref == "main" and .head.sha == $sha' <<< "$pr" > /dev/null
+          echo "sha=$reviewed_sha" >> "$GITHUB_OUTPUT"
+
+  aws-plan:
+    needs: verify-review
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.verify-review.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - name: Build Lambda packages
+        working-directory: backend
+        run: |
+          npm ci
+          npm run build
+      - uses: hashicorp/setup-terraform@v4.0.1
+        with:
+          terraform_version: "1.17.2"
+          terraform_wrapper: false
+      - name: Authenticate AWS using OIDC
+        uses: aws-actions/configure-aws-credentials@v6.3.2
+        with:
+          role-to-assume: arn:aws:iam::163543822001:role/cloud-study-planner-github-plan
+          aws-region: eu-north-1
+          role-duration-seconds: 900
+      - name: Plan against live AWS state
+        working-directory: infra/aws
+        env:
+          REVIEWED_SHA: ${{ needs.verify-review.outputs.sha }}
+          PR_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          umask 077
+          work=$(mktemp -d)
+          trap 'rm -rf -- "$work"' EXIT
+          if ! terraform init -input=false > "$work/init.log" 2>&1 ||
+             ! terraform plan -input=false -lock-timeout=60s -out="$work/review.tfplan" > "$work/plan.log" 2>&1; then
+            echo "::error::AWS Terraform plan failed. Diagnose from an authorized terminal."
+            exit 1
+          fi
+          counts=$(terraform show -json "$work/review.tfplan" | jq -ec '
+            [.resource_changes[]? | select(.mode == "managed") | .change.actions[]] |
+            {create: (map(select(. == "create")) | length),
+             update: (map(select(. == "update")) | length),
+             delete: (map(select(. == "delete")) | length)}')
+          printf '### AWS Terraform plan\n\nPR #%s · Reviewed commit `%s`\n\n`%s`\n' \
+            "$PR_NUMBER" "$REVIEWED_SHA" "$counts" >> "$GITHUB_STEP_SUMMARY"

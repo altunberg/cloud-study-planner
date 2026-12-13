@@ -86,16 +86,15 @@ export async function updateTask(
   userId: string,
   id: string,
   input: UpdateTaskInput,
-): Promise<Task> {
+): Promise<{ task: Task; completedNow: boolean }> {
   const updates: string[] = []
 
   const names: Record<string, string> = {
     '#updatedAt': 'updatedAt',
   }
 
-  const values: Record<string, string | boolean> = {
-    ':updatedAt': new Date().toISOString(),
-  }
+  const updatedAt = new Date().toISOString()
+  const values: Record<string, string | boolean> = { ':updatedAt': updatedAt }
 
   if (input.title !== undefined) {
     updates.push('#title = :title')
@@ -133,11 +132,22 @@ export async function updateTask(
 
       ConditionExpression: 'attribute_exists(id)',
 
-      ReturnValues: 'ALL_NEW',
+      ReturnValues: 'ALL_OLD',
     }),
   )
 
-  return result.Attributes as Task
+  // DynamoDB returns the pre-update item from this same atomic write.
+  const previous = result.Attributes as Task
+  return {
+    task: {
+      ...previous,
+      title: input.title?.trim() ?? previous.title,
+      course: input.course?.trim() ?? previous.course,
+      completed: input.completed ?? previous.completed,
+      updatedAt,
+    },
+    completedNow: previous.completed === false && input.completed === true,
+  }
 }
 
 // Delete task

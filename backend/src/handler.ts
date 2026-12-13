@@ -246,14 +246,14 @@ export async function handler(
           })
         }
 
-        const task = await updateTask(userId, id, {
+        const { task, completedNow } = await updateTask(userId, id, {
           title: body.title,
           course: body.course,
           completed: body.completed,
         })
 
         // Google Analytics custom event
-        if (body.completed === true) {
+        if (completedNow) {
           await trackEvent('task_completed')
         }
 

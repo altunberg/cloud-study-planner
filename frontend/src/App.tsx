@@ -8,6 +8,7 @@ import { InteractionStatus } from '@azure/msal-browser'
 
 import Login from './components/Login'
 import Dashboard from './components/Dashboard'
+import AnalyticsPreference from './components/AnalyticsPreference'
 
 function App() {
   const isAuthenticated = useIsAuthenticated()
@@ -66,13 +67,14 @@ function App() {
           </p>
         </main>
       ) : isAuthenticated ? (
-        <Dashboard />
+        <Dashboard key={accounts[0]?.homeAccountId} />
       ) : (
         <Login />
       )}
 
       <footer className="border-t border-gray-200 bg-white py-4 text-center text-xs text-gray-500">
         Study Planner · Cloud Computing Project
+        <AnalyticsPreference />
       </footer>
 
     </div>
