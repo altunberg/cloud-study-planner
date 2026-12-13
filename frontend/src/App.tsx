@@ -6,6 +6,7 @@ import {
 
 import { InteractionStatus } from '@azure/msal-browser'
 
+import Home from './components/Home'
 import Login from './components/Login'
 import Dashboard from './components/Dashboard'
 import AnalyticsPreference from './components/AnalyticsPreference'
@@ -39,7 +40,7 @@ function App() {
             Study Planner
           </h1>
 
-          {isAuthenticated ? (
+          {isAuthenticated && (
             <div className="flex items-center gap-4">
 
               <span className="hidden sm:block text-sm text-gray-600">
@@ -55,8 +56,6 @@ function App() {
               </button>
 
             </div>
-          ) : (
-            null
           )}
 
         </div>
@@ -71,8 +70,10 @@ function App() {
         </main>
       ) : isAuthenticated ? (
         <Dashboard key={accounts[0]?.homeAccountId} />
-      ) : (
+      ) : new URLSearchParams(window.location.search).has('signin') ? (
         <Login />
+      ) : (
+        <Home />
       )}
 
       <footer className="border-t border-gray-200 bg-white px-4 py-4 text-center text-xs text-gray-500">
