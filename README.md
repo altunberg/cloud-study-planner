@@ -211,9 +211,9 @@ Keep write access limited to trusted maintainers. Use reviewed changes for workf
 
 ## Team Contributions
 
-| Project member | Confirmed contribution | Evidence |
-| --- | --- | --- |
-| [Full name pending confirmation] | [Contribution pending confirmation] | [PR, commit or artifact] |
+**Amed Altun** completed this project individually. His contributions covered the
+application design and implementation, Azure and AWS infrastructure, CI/CD,
+authentication, analytics, testing, and project documentation.
 
 ## Demo Video
 
