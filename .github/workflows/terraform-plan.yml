@@ -16,8 +16,10 @@ jobs:
 
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
 
-      - uses: hashicorp/setup-terraform@v3
+      - uses: hashicorp/setup-terraform@v4.0.1
         with:
           terraform_version: "1.17.2"
 
@@ -36,54 +38,12 @@ jobs:
       - name: Check Terraform formatting
         run: terraform fmt -check -recursive infra
 
+      - name: Test the deployment plan check
+        run: python3 -m unittest discover -s .github/scripts -p "test_*.py"
+
       - name: Validate Terraform modules
         run: |
           for module in bootstrap aws azure cicd; do
             terraform -chdir=infra/$module init -backend=false
             terraform -chdir=infra/$module validate
           done
-
-  aws-plan:
-    name: AWS Terraform Plan
-    needs: terraform-checks
-    runs-on: ubuntu-latest
-
-    if: github.event.pull_request.head.repo.full_name == github.repository
-
-    permissions:
-      contents: read
-      id-token: write
-
-    steps:
-      - uses: actions/checkout@v5
-
-      - uses: actions/setup-node@v5
-        with:
-          node-version: "24"
-
-      - name: Install backend dependencies
-        working-directory: backend
-        run: npm ci
-
-      - name: Build backend
-        working-directory: backend
-        run: npm run build
-
-      - uses: hashicorp/setup-terraform@v3
-        with:
-          terraform_version: "1.17.2"
-
-      - name: Authenticate AWS using OIDC
-        uses: aws-actions/configure-aws-credentials@v6.3.2
-        with:
-          role-to-assume: arn:aws:iam::163543822001:role/cloud-study-planner-github-plan
-          aws-region: eu-north-1
-          role-duration-seconds: 900
-
-      - name: Terraform Init
-        working-directory: infra/aws
-        run: terraform init -input=false
-
-      - name: Terraform Plan
-        working-directory: infra/aws
-        run: terraform plan -input=false -no-color -lock-timeout=60s

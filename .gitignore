@@ -2,6 +2,7 @@
 # Node.js
 node_modules/
 dist/
+dist-processor/
 coverage/
 *.log
 
@@ -18,6 +19,9 @@ coverage/
 *.tfvars.json
 *.tfplan
 tfplan
+infra/aws/backend.zip
+infra/aws/processor.zip
+__pycache__/
 crash.log
 
 # Cloud credentials

@@ -14,6 +14,8 @@ import type {
 } from '../api/documents'
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024
+const PROCESSING_POLL_INTERVAL_MS = 5000
+const PROCESSING_WATCH_MS = 120_000
 
 const ALLOWED_TYPES = [
   'application/pdf',
@@ -63,6 +65,8 @@ export default function Documents() {
     useState<string | null>(null)
 
   const [error, setError] = useState('')
+  const [watch, setWatch] = useState<{ until: number; uploaded?: StudyDocument } | null>(null)
+  const [watching, setWatching] = useState(false)
 
   const hasPending = documents.some(
     document =>
@@ -75,58 +79,70 @@ export default function Documents() {
     if (!account) return
 
     let active = true
-    let inFlight = false
+    let timer: number | undefined
 
     async function refresh() {
-      if (inFlight || !account) return
-
-      inFlight = true
+      if (!active || !account) return
 
       try {
-        const result = await getDocuments(
-          instance,
-          account,
-        )
+        const result = await getDocuments(instance, account)
+        if (!active) return
 
-        if (active) {
-          setDocuments(result)
+        const uploaded = watch?.uploaded
+        const visibleDocuments = uploaded && !result.some(item => item.id === uploaded.id)
+          ? [uploaded, ...result]
+          : result
+        setDocuments(visibleDocuments)
+        if (watch && visibleDocuments.some(item =>
+          (!uploaded || item.id === uploaded.id) &&
+          (item.status === 'PENDING' || item.status === 'PROCESSING'),
+        )) {
+          scheduleRefresh()
+        } else {
+          setWatching(false)
         }
       } catch (error) {
         if (active) {
-          setError(
-            error instanceof Error
-              ? error.message
-              : 'Could not load documents',
-          )
+          setWatching(false)
+          setError(error instanceof Error ? error.message : 'Could not load documents')
         }
       } finally {
-        inFlight = false
-
-        if (active) {
-          setLoading(false)
-        }
+        if (active) setLoading(false)
       }
+    }
+
+    function scheduleRefresh() {
+      const watchUntil = watch?.until ?? 0
+      const remaining = watchUntil - Date.now()
+      if (remaining <= 0) {
+        setWatching(false)
+        return
+      }
+
+      timer = window.setTimeout(() => {
+        if (Date.now() >= watchUntil) {
+          setWatching(false)
+        } else if (document.visibilityState === 'visible') {
+          void refresh()
+        } else {
+          scheduleRefresh()
+        }
+      }, Math.min(PROCESSING_POLL_INTERVAL_MS, remaining))
     }
 
     void refresh()
 
-    const timer = hasPending
-      ? window.setInterval(() => {
-          if (document.visibilityState === 'visible') {
-            void refresh()
-          }
-        }, 5000)
-      : undefined
-
     return () => {
       active = false
-
-      if (timer !== undefined) {
-        window.clearInterval(timer)
-      }
+      if (timer !== undefined) window.clearTimeout(timer)
     }
+  }, [instance, account, watch])
 
-  }, [instance, account, hasPending])
+  function watchProcessing(uploaded?: StudyDocument) {
+    setError('')
+    setWatching(true)
+    setWatch({ until: Date.now() + PROCESSING_WATCH_MS, uploaded })
+  }
 
   async function handleUpload(file: File) {
     if (!account || uploading) return
@@ -158,6 +174,7 @@ export default function Documents() {
           item => item.id !== uploaded.id,
         ),
       ])
+      watchProcessing(uploaded)
 
     } catch (error) {
       setError(
@@ -183,14 +200,8 @@ export default function Documents() {
         id,
       )
 
-      const link = document.createElement('a')
-
-      link.href = url
-      link.rel = 'noopener noreferrer'
-
-      document.body.appendChild(link)
-      link.click()
-      link.remove()
+      // The server signs an attachment response. Keep its URL out of DOM links.
+      window.location.assign(url)
 
     } catch (error) {
       setError(
@@ -214,7 +225,7 @@ export default function Documents() {
           </h3>
 
           <p className="mt-1 text-sm text-gray-500">
-            PDF, PNG or JPEG · Maximum 5 MB
+            PDF, PNG or JPEG Â· Maximum 5 MB
           </p>
         </div>
 
@@ -256,10 +267,19 @@ export default function Documents() {
         </div>
       )}
 
-      {hasPending && (
+      {hasPending && watching && (
         <p className="mb-4 text-sm text-gray-500">
           Checking document processing status...
         </p>
+      )}
+
+      {hasPending && !watching && (
+        <div className="mb-4 text-sm text-gray-500">
+          <p>Some uploads are still pending. Check their status again when ready.</p>
+          <button type="button" className="mt-1 underline" onClick={() => watchProcessing()}>
+            Check document status
+          </button>
+        </div>
       )}
 
       <div className="overflow-x-auto">

@@ -20,7 +20,7 @@ resource "aws_iam_role" "github_plan" {
           StringEquals = {
             "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
 
-            "token.actions.githubusercontent.com:sub" = "repo:altunberg@146572085/cloud-study-planner@1483556875:pull_request"
+            "token.actions.githubusercontent.com:sub" = "repo:altunberg@146572085/cloud-study-planner@1483556875:ref:refs/heads/main"
           }
         }
       }

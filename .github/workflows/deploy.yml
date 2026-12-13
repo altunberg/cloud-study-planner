@@ -22,6 +22,10 @@ jobs:
 
     if: github.ref == 'refs/heads/main'
 
+    defaults:
+      run:
+        shell: bash
+
     permissions:
       contents: read
       id-token: write
@@ -31,6 +35,8 @@ jobs:
       VITE_ENTRA_CLIENT_ID: "2a37ba4b-3a41-49c3-9927-8501254c04f5"
       VITE_ENTRA_API_SCOPE: "api://e177539d-c6a2-43e3-b6d2-fbe0c45220ef/access_as_user"
       VITE_API_URL: "https://iyuegxbghj.execute-api.eu-north-1.amazonaws.com"
+      VITE_GA4_MEASUREMENT_ID: ${{ vars.GA4_MEASUREMENT_ID || 'G-YXL81N5NFT' }}
+      VITE_GA4_ALLOWED_ORIGIN: ${{ vars.GA4_ALLOWED_ORIGIN || 'https://calm-cliff-042126f0f.3.azurestaticapps.net' }}
 
     steps:
       - name: Checkout repository
@@ -65,14 +71,19 @@ jobs:
         working-directory: frontend
         run: npm run lint
 
+      - name: Run frontend tests
+        working-directory: frontend
+        run: npm test
+
       - name: Build frontend
         working-directory: frontend
         run: npm run build
 
       - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v3
+        uses: hashicorp/setup-terraform@v4.0.1
         with:
           terraform_version: "1.17.2"
+          terraform_wrapper: false
 
       - name: Authenticate AWS using OIDC
         uses: aws-actions/configure-aws-credentials@v6.3.2
@@ -87,39 +98,33 @@ jobs:
 
       - name: AWS Terraform Plan
         working-directory: infra/aws
-        run: terraform plan -input=false -out=deployment.tfplan
+        run: |
+          if ! terraform plan -input=false -lock-timeout=60s -out=deployment.tfplan > "$RUNNER_TEMP/deploy-plan.log" 2>&1; then
+            echo "::error::AWS Terraform plan failed. Diagnose from an authorized terminal."
+            exit 1
+          fi
 
       - name: Check deployment plan
         working-directory: infra/aws
-        run: |
-          terraform show -json deployment.tfplan | jq -e '
-            all(.resource_changes[]?;
-              .mode == "data" or
-              .change.actions == ["no-op"] or
-              (
-                .type == "aws_lambda_function" and
-                (
-                  .name == "backend" or
-                  .name == "processor"
-                ) and
-                .change.actions == ["update"]
-              )
-            )
-          ' > /dev/null
+        run: terraform show -json deployment.tfplan | python3 ../../.github/scripts/check-deployment-plan.py
 
       - name: AWS Terraform Apply
         working-directory: infra/aws
-        run: terraform apply -input=false deployment.tfplan
+        run: |
+          if ! terraform apply -input=false -lock-timeout=60s deployment.tfplan > "$RUNNER_TEMP/deploy-apply.log" 2>&1; then
+            echo "::error::AWS Terraform apply failed. Check for partial deployment before retrying."
+            exit 1
+          fi
 
       - name: Authenticate Azure using OIDC
-        uses: azure/login@v2
+        uses: azure/login@v3.1.0
         with:
           client-id: "5f5177c1-a867-422f-9be4-61087216849e"
           tenant-id: "548ab279-f9be-4766-bbbb-5dc1935829c3"
           subscription-id: "77ca67ff-5bbb-48cf-993e-a3d71266c12e"
 
       - name: Install SWA CLI
-        run: npm install -g @azure/static-web-apps-cli
+        run: npm install -g @azure/static-web-apps-cli@2.1.0
 
       - name: Deploy frontend to Azure
         working-directory: frontend
@@ -143,9 +148,33 @@ jobs:
 
           unset TOKEN
 
-      - name: Verify frontend availability
+      - name: Verify production frontend and protected API
+        env:
+          APP_ORIGIN: ${{ vars.GA4_ALLOWED_ORIGIN || 'https://calm-cliff-042126f0f.3.azurestaticapps.net' }}
         run: |
-          curl --fail --silent --show-error \
-            --retry 5 --retry-delay 5 \
-            https://calm-cliff-042126f0f.3.azurestaticapps.net/ \
-            --output /dev/null
+          asset=$(sed -nE 's@.*<script[^>]* src="(/assets/[^"]+\.js)".*@\1@p' frontend/dist/index.html)
+          test -n "$asset"
+          matched=false
+          for attempt in {1..12}; do
+            if page=$(curl --fail --silent --show-error --max-time 10 "$APP_ORIGIN/?deployment=$GITHUB_SHA") &&
+               grep -Fq "src=\"$asset\"" <<< "$page" &&
+               curl --fail --silent --show-error --max-time 10 "$APP_ORIGIN$asset" --output /dev/null; then
+              matched=true
+              break
+            fi
+            if [[ "$attempt" != 12 ]]; then sleep 5; fi
+          done
+          if [[ "$matched" != true ]]; then
+            echo "::error::The production site did not serve the frontend bundle for this run."
+            exit 1
+          fi
+
+          for route in tasks documents; do
+            status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' "$VITE_API_URL/$route")
+            test "$status" = 401
+          done
+
+          headers=$(curl --fail --silent --show-error --dump-header - --output /dev/null \
+            -X OPTIONS -H "Origin: $APP_ORIGIN" -H "Access-Control-Request-Method: GET" \
+            -H "Access-Control-Request-Headers: authorization" "$VITE_API_URL/tasks")
+          printf '%s\n' "$headers" | tr -d '\r' | grep -iFx "access-control-allow-origin: $APP_ORIGIN" > /dev/null

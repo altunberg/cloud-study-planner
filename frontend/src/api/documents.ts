@@ -5,6 +5,7 @@ import type {
 } from '@azure/msal-browser'
 
 import { apiRequest } from './client'
+import { trackDocumentUploadCompleted } from '../analytics'
 
 export type DocumentStatus =
   | 'PENDING'
@@ -85,6 +86,12 @@ export async function uploadDocument(
     throw new Error(
       `File upload failed: ${response.status}`,
     )
+  }
+
+  try {
+    trackDocumentUploadCompleted()
+  } catch {
+    // Analytics availability does not affect the completed upload.
   }
 
   return result.document
