@@ -26,7 +26,14 @@ Rates come from the [AWS Price List service](https://docs.aws.amazon.com/awsacco
 
 ## Budget monitoring
 
-Both providers had monthly USD 5 budget alerts. AWS had actual and forecast email thresholds. Azure subscription-level actual thresholds were 50%, 80% and 100%. AWS CloudTrail recorded the project budget creation on December 5, 2026 at 12:25:26 Turkey time. The state bucket was created at 12:44:43 Turkey time the same day. The Azure budget creation timestamp still needs evidence. The December 13 budget views showed **AWS USD 0.096** and **Azure USD 0.00** for the current budget period. Project-scoped billing evidence is still pending. The alerts notify the owner of threshold crossings.
+Both providers had monthly USD 5 budget alerts. AWS had actual and forecast email thresholds. Azure subscription-level actual thresholds were 50%, 80% and 100%.
+
+| Provider | Project budget evidence | Initial infrastructure evidence |
+| --- | --- | --- |
+| AWS | CloudTrail recorded `CreateBudget` on December 5, 2026 at 12:25:26 Turkey time. | S3 recorded state bucket creation at 12:44:43 the same day. |
+| Azure | The Activity Log recorded a successful write to the current budget on December 4, 2026 at 16:36:05 Turkey time. | The first recorded project resource group write was December 5, 2026 at 19:25:31 Turkey time. |
+
+The December 13 budget views showed **AWS USD 0.096** and **Azure USD 0.00** for the current budget period. Project-scoped billing evidence is still pending. The alerts notify the owner of threshold crossings.
 
 ## Actual project costs
 

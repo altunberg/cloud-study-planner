@@ -150,7 +150,7 @@ flowchart LR
   Manual["Authorized operator · bootstrap, Azure, CI/CD and non-code AWS changes"] --> State
 ```
 
-For pipeline evidence use the [AWS Plan run](https://github.com/altunberg/cloud-study-planner/actions/runs/47661873104), [OIDC verification](https://github.com/altunberg/cloud-study-planner/actions/runs/49098518626) and [final production deployment](https://github.com/altunberg/cloud-study-planner/actions/runs/49098518703). Azure, bootstrap and CI/CD provisioning remain operator-run. Azure PR coverage runs Terraform Validate.
+For pipeline evidence use the [reviewed AWS Plan run](https://github.com/altunberg/cloud-study-planner/actions/runs/49098869750), [OIDC verification](https://github.com/altunberg/cloud-study-planner/actions/runs/49098518626) and [final production deployment](https://github.com/altunberg/cloud-study-planner/actions/runs/49098518703). Azure, bootstrap and CI/CD provisioning remain operator-run. Azure PR coverage runs Terraform Validate.
 
 ## OIDC Authentication
 
@@ -194,7 +194,7 @@ Keep write access limited to trusted maintainers. Use reviewed changes for workf
 
 | Item | Reason and evidence |
 | --- | --- |
-| AWS and Azure budgets | The account owner configured these billing controls. AWS CloudTrail records the project budget before the state bucket was created. The Azure budget creation timestamp is pending evidence. |
+| AWS and Azure budgets | The account owner configured these billing controls. AWS CloudTrail records the project budget before the state bucket was created. The Azure Activity Log records the budget write before the first project resource group write. |
 | GA4 property, Web stream, Enhanced measurement and Measurement Protocol credential | Admin configuration in the existing reporting property. The stream must have Enhanced measurement off before browser rollout. |
 | Secret value | Entered securely outside Terraform so its value stays out of declarative files and Terraform state. Terraform manages the container and IAM. |
 | First state bootstrap and migration | An operator creates the S3 backend with Terraform using local state, then migrates it. Maintaining a private remote state store requires this initial handoff. |
