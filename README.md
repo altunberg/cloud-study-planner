@@ -2,67 +2,77 @@
 
 [Watch the demo](https://youtu.be/iNJPyiQ9Jhg) · [Open the app](https://calm-cliff-042126f0f.3.azurestaticapps.net/) · [Deployment guide](docs/deployment.md)
 
-I built Cloud Study Planner for my Cloud Computing course at Akdeniz University. I wanted one place to keep my course notes and see which assignments I still had to finish.
+Cloud Study Planner was developed for the Cloud Computing course at Akdeniz University. Students can organize coursework, track completed tasks and keep study materials in one place.
 
-After signing in with Microsoft, you can add and edit tasks, filter them by completion and track your progress. You can also upload, download and delete study files. The app accepts PDF, PNG and JPEG files up to 5 MiB each.
-
-The live app requires an account in the configured Microsoft Entra tenant. The video shows the full workflow and remains available after I take down the cloud resources.
+Access is restricted to accounts in the configured Microsoft Entra tenant. Once signed in, students can create, edit, complete and delete tasks, filter them by status and track progress. PDF, PNG and JPEG files up to 5 MiB can be uploaded, downloaded and deleted.
 
 ## Architecture Diagram
 
 ```mermaid
-flowchart TB
+flowchart LR
+  User["Student"] --> Browser["Browser · React SPA + MSAL"]
   subgraph Azure["Microsoft Azure"]
-    Web["Static Web Apps · East US 2"]
-    Identity["Microsoft Entra ID"]
+    SWA["Static Web Apps Free · East US 2"]
+    Entra["Microsoft Entra ID · SPA and API registrations"]
   end
-  Web -->|React app| Browser["Student's browser"]
-  Browser <-->|MSAL sign-in| Identity
-  Browser -->|Access token| Gateway
-  Browser <-->|Signed upload and download| Files
   subgraph AWS["AWS · Stockholm"]
-    Gateway["API Gateway · JWT authorizer"] --> API["API Lambda"]
-    API --> Tasks[("DynamoDB · tasks")]
-    API --> Documents[("DynamoDB · documents")]
-    API -->|Delete file| Files[("Private S3 bucket")]
-    Files -->|ObjectCreated| Worker["Document processor Lambda"]
-    Worker -->|READY or FAILED| Documents
-    API -->|Read GA4 credential| Secrets["Secrets Manager"]
-    API --> Logs["CloudWatch Logs"]
-    Worker --> Logs
+    API["API Gateway HTTP API"]
+    JWT["JWT authorizer · issuer, audience and scope"]
+    Backend["API Lambda · Node.js 22"]
+    Tasks[("DynamoDB · tasks")]
+    Docs[("DynamoDB · documents")]
+    S3[("Private S3 · documents")]
+    Processor["Document processor Lambda · Node.js 22"]
+    Secret["Secrets Manager · GA4 credential"]
+    Logs["CloudWatch Logs"]
+    API --> JWT --> Backend
+    Backend --> Tasks
+    Backend --> Docs
+    Backend -->|"Signs upload and attachment download"| S3
+    S3 -->|"ObjectCreated notification"| Processor
+    Processor -->|"Updates processing status"| Docs
+    Processor -->|"Reads metadata and signature sample"| S3
+    Backend -->|"Runtime GetSecretValue"| Secret
+    Backend --> Logs
+    Processor --> Logs
   end
-  Browser -->|Upload event with consent| GA["Google Analytics 4"]
-  API -->|Task events| GA
+  GA["Google Analytics 4"]
+  SWA -->|"Serves SPA over HTTPS"| Browser
+  Browser <-->|"MSAL sign-in and access token"| Entra
+  Browser -->|"HTTPS with Bearer JWT"| API
+  Browser <-->|"Direct presigned POST and attachment GET"| S3
+  Browser -->|"Opt-in browser event"| GA
+  Backend -->|"Measurement Protocol events"| GA
 ```
 
-### Why I split the app this way
+### Cloud service choices
 
-I used **Azure Static Web Apps** because the React frontend builds to static files and the Free plan includes HTTPS. My subscription blocked new Static Web Apps in West Europe, so I deployed the site in East US 2. The resource group stayed in West Europe.
+**Azure Static Web Apps** was chosen because the React frontend builds to static files and the Free plan includes HTTPS. The subscription restricted new deployments in West Europe, so the site was deployed in East US 2. The resource group remains in West Europe.
 
-On **AWS**, API Gateway and Lambda handle requests without an always-running server. DynamoDB lets me query a student's tasks and documents by user ID. I used S3 for the files so the browser can upload them directly, and a separate Lambda can process each upload independently.
+**AWS API Gateway and Lambda** handle requests without a dedicated server. Tasks and document records are stored in DynamoDB and grouped by user ID. Files are uploaded directly to a private S3 bucket so the API does not need to transfer file contents.
 
-### What happens when I upload a file?
+### File uploads
 
-1. MSAL obtains an access token. API Gateway validates its issuer, audience, lifetime and `access_as_user` scope. The API uses the tenant and object IDs from the token to identify the owner.
-2. The API creates a document record and returns a signed S3 form valid for five minutes. The form fixes the object key, file size and content type. The bucket blocks public access.
-3. S3 sends an `ObjectCreated` event to the processor. It checks the metadata and file header, then updates the DynamoDB record. I use CloudWatch to check the result when a file stays pending.
-4. The browser checks the status for up to two minutes. Once the file is `READY`, its owner can request a five-minute download link.
+1. An access token is obtained through MSAL. API Gateway validates the issuer, audience, expiration and `access_as_user` scope. The owner is identified by the tenant and object IDs in the token.
+2. A document record is created and a signed S3 form is issued for five minutes. The form specifies the object key, file size and content type.
+3. An S3 `ObjectCreated` event triggers a separate Lambda function. The file metadata and header are checked, the result is logged in CloudWatch and the status is updated in DynamoDB.
+4. The browser checks the status for up to two minutes. Once the file is `READY`, a five-minute download link can be requested by its owner.
 
-The header check cannot detect malware. A signed upload form can also be reused until it expires. If I extended the project, I would tie downloads to the exact S3 version that passed validation.
+File header checks cannot detect malware. A signed form can be reused until it expires. One possible improvement is to bind each download to the exact S3 object version that passed validation.
 
 ## Analytics
 
-I track uploads separately from processing. With browser analytics enabled, the frontend sends `document_upload_completed` when S3 accepts the upload. The file may still be processing at that point. Users can change their choice in the footer.
+With the user's consent, `document_upload_completed` is sent from the browser when S3 accepts the file. Processing may still be underway at that point. The browser preference can be changed in the footer.
 
-The API reports `task_created` and `task_completed` independently through GA4 Measurement Protocol. It reads the credential from AWS Secrets Manager at runtime and caches it for five minutes. The backend uses synthetic client IDs, so I use these events to count actions rather than individual students.
+The API reports `task_created` and `task_completed` separately through GA4 Measurement Protocol. The credential is retrieved from AWS Secrets Manager at runtime and cached for five minutes. Synthetic client IDs are used for these events, so the counts represent actions and cannot identify individual students.
 
 ### GA4 Realtime verification
 
-On December 13, 2026, I uploaded a file on the deployed site and saw one `document_upload_completed` event in [GA4 Realtime](docs/evidence/ga4-realtime.png). The screenshot also shows both task events.
+On December 13, 2026, one `document_upload_completed` event was recorded after an upload on the deployed site. The [GA4 Realtime screenshot](docs/evidence/ga4-realtime.png) also shows both task events.
 
 ## Deployment
 
-The [deployment guide](docs/deployment.md) covers prerequisites, account-specific settings, the first deployment and rollback. For a fresh environment, set up budget alerts first and replace the repository's account, tenant and resource identifiers with your own.
+The [deployment guide](docs/deployment.md) covers prerequisites, account settings, the first deployment and rollback. Before provisioning a new environment, budget alerts should be configured and the account, tenant and resource identifiers updated for that environment.
 
 | Order | Terraform directory | What it creates |
 | --- | --- | --- |
@@ -75,11 +85,11 @@ Each directory has its own state key and lock file in S3. Azure state can contai
 
 ### Manual configuration exceptions
 
-- I set up a USD 5 monthly alert on each provider through its billing console before provisioning the project.
-- I started the bootstrap stack with local state, then migrated it to the S3 bucket it created.
-- I configured the GA4 property and web stream, disabled Enhanced Measurement and entered the Measurement Protocol credential directly in Secrets Manager to keep its value out of Terraform state.
-- Entra users and consent depend on the existing tenant. I managed repository access and Actions settings in GitHub.
-- I ran the initial infrastructure deployments and first frontend publication manually. I still run Terraform separately for Azure infrastructure, bootstrap, CI/CD permissions and AWS infrastructure changes outside the release workflow.
+- Monthly USD 5 alerts were configured in both billing consoles before provisioning.
+- The bootstrap stack was initialized locally. Its state was then migrated to the S3 bucket created by Terraform.
+- The GA4 property and web stream were configured in Google Analytics with Enhanced Measurement disabled. The Measurement Protocol credential was entered directly in Secrets Manager to keep it out of Terraform state.
+- User accounts and consent are managed in the existing Entra tenant. Repository access and Actions settings are managed in GitHub.
+- The infrastructure was initially provisioned with Terraform, and the first frontend build was published manually. Changes to Azure infrastructure, bootstrap resources, CI/CD permissions and AWS infrastructure outside the release workflow are applied separately through Terraform.
 
 ## CI/CD Pipeline
 
@@ -97,7 +107,7 @@ flowchart TD
   Azure --> Test["Check site, API authentication and CORS"]
 ```
 
-Checks run automatically on pull requests. After reviewing the changes, I request the AWS plan with `/terraform-plan <commit SHA>`. The workflow runs from `main` and checks that the commit still matches the pull request. This keeps cloud access separate from automatic checks on contributor code.
+Frontend, backend and Terraform validation checks run automatically on pull requests. After review, the AWS plan is requested by the repository owner with `/terraform-plan <commit SHA>`. The workflow runs from `main` and verifies that the reviewed commit still matches the pull request. Automatic checks on contributor code run without cloud credentials.
 
 On merge, the deployment workflow allows code updates to the two existing Lambda functions. It then signs in to Azure through OIDC, retrieves the deployment token and publishes the frontend. [Deployment safeguards](docs/deployment.md#reviewed-pr-plan-and-production-deployment)
 
@@ -105,7 +115,7 @@ The release in the video is [PR #5](https://github.com/altunberg/cloud-study-pla
 
 ## Local development
 
-Use Node.js 24 and npm. Copy `frontend/.env.example` to `frontend/.env.local`, configure the Entra tenant, SPA client, API scope and deployed API URL, and leave the browser analytics settings empty. Register the local redirect URI and allow the development origin as described in the [setup guide](docs/deployment.md).
+Node.js 24 and npm are required. Local settings are read from `frontend/.env.local`. A template is provided in `frontend/.env.example`. The Entra tenant, SPA client, API scope and deployed API URL must be set. Browser analytics settings can be left blank. The local redirect URI and allowed origin are covered in the [setup guide](docs/deployment.md).
 
 ```sh
 cd frontend
@@ -113,7 +123,7 @@ npm ci
 npm run dev
 ```
 
-Open [localhost:5173](http://localhost:5173/). The local frontend calls the deployed API.
+The frontend runs at [localhost:5173](http://localhost:5173/) and calls the deployed API.
 
 | Working directory | Checks |
 | --- | --- |
@@ -125,36 +135,20 @@ Open [localhost:5173](http://localhost:5173/). The local frontend calls the depl
 
 ## Estimated and Actual Cloud Costs
 
-I estimated **USD 1.67 per month** before credits and free allowances, or **USD 0.41** with the free allowances described in [my cost breakdown](docs/costs.md). The assignment limit is USD 30 for the whole project.
+The estimated monthly cost is **USD 1.67** before credits and free allowances, or **USD 0.41** with the allowances in the [cost breakdown](docs/costs.md). The assignment limit is USD 30 for the entire project.
 
-| Account report, December 1–13, 2026 | What I saw |
+| Account report, December 1–13, 2026 | Reported cost |
 | --- | --- |
 | [AWS Cost Explorer screenshot](docs/evidence/aws-cost-explorer.png) | A rounded total of -$0.00 across 10 services. The view does not separate gross charges from credits. |
 | [Azure Cost Analysis screenshot](docs/evidence/azure-cost-analysis.png) | No cost reported for the period. |
 | [Azure billing summary](docs/costs.md#azure-billing-summary) | $0.00 due, $200.00 remaining credit and $0.00 used. |
 
-The two accounts showed **USD 0.00 combined net cost** as of December 13. These figures cover the accounts as a whole and may change as charges arrive. The final project cost still needs a billing check after cleanup.
+The two accounts showed **USD 0.00 combined net cost** as of December 13. These figures cover the accounts as a whole and may change as charges arrive. Once the demo environment is no longer needed, the resources should be removed with `terraform destroy` and both accounts checked for delayed charges.
 
 ## Team Contributions
 
-**Amed Altun** · I completed this project individually. I built the frontend and API, configured both cloud environments, wrote the Terraform and GitHub Actions workflows, tested the application and recorded the demo.
+This project was completed individually by **Amed Altun**. The work included frontend and backend development, AWS and Azure infrastructure, authentication, analytics, CI/CD, testing, documentation and the demo recording.
 
 ## Demo Video
 
-[Watch the Cloud Study Planner demo on YouTube](https://youtu.be/iNJPyiQ9Jhg) (7 min 46 sec, unlisted, Turkish).
-
-| Start | Topic |
-| --- | --- |
-| 00:00 | Project and multi-cloud architecture |
-| 00:54 | Microsoft Entra ID sign-in |
-| 01:33 | Tasks and DynamoDB persistence |
-| 02:21 | Private S3 uploads, Lambda trigger and CloudWatch logs |
-| 03:48 | GA4 Realtime and analytics consent |
-| 04:26 | Terraform and remote state |
-| 05:39 | Pull request checks, reviewed AWS plan, deployment and OIDC |
-| 06:19 | Secrets Manager and API access control |
-| 06:52 | Costs, budget alerts and cleanup plan |
-
-## Resource Cleanup
-
-The [cleanup guide](docs/cleanup.md) covers the order for removing resources, preserving the state bucket until the last step and checking both accounts for delayed charges.
+[Watch the demo on YouTube](https://youtu.be/iNJPyiQ9Jhg)
