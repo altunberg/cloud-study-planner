@@ -1,11 +1,12 @@
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useMsal } from '@azure/msal-react'
 
 import {
   getDocuments,
   uploadDocument,
   downloadDocument,
+  deleteDocument,
 } from '../api/documents'
 
 import type {
@@ -64,6 +65,9 @@ export default function Documents() {
   const [downloadingId, setDownloadingId] =
     useState<string | null>(null)
 
+  const removed = useRef(new Set<string>())
+  const [deletingId, setDeletingId] = useState<string | null>(null)
+  const busy = uploading || !!downloadingId || !!deletingId
   const [error, setError] = useState('')
   const [watch, setWatch] = useState<{ until: number; uploaded?: StudyDocument } | null>(null)
   const [watching, setWatching] = useState(false)
@@ -85,10 +89,10 @@ export default function Documents() {
       if (!active || !account) return
 
       try {
-        const result = await getDocuments(instance, account)
+        const result = (await getDocuments(instance, account)).filter(item => !removed.current.has(item.id))
         if (!active) return
 
-        const uploaded = watch?.uploaded
+        const uploaded = watch?.uploaded && !removed.current.has(watch.uploaded.id) ? watch.uploaded : undefined
         const visibleDocuments = uploaded && !result.some(item => item.id === uploaded.id)
           ? [uploaded, ...result]
           : result
@@ -214,174 +218,73 @@ export default function Documents() {
     }
   }
 
+  async function handleDelete(file: StudyDocument) {
+    if (!account || busy) return
+    if (!window.confirm(`Permanently delete “${file.fileName}”? This cannot be undone.`)) return
+
+    setDeletingId(file.id)
+    setError('')
+    try {
+      await deleteDocument(instance, account, file.id)
+      // A previously started poll can still return the deleted row.
+      removed.current.add(file.id)
+      setDocuments(previous => previous.filter(item => item.id !== file.id))
+    } catch {
+      setError('Could not confirm deletion. Refresh the page and try again if the file is still listed.')
+    } finally {
+      setDeletingId(null)
+    }
+  }
+
   return (
-    <section className="rounded-md border border-gray-200 bg-white p-6">
-
-      <div className="mb-4 flex items-center justify-between gap-4">
-
-        <div>
-          <h3 className="text-lg font-semibold">
-            Documents
-          </h3>
-
-          <p className="mt-1 text-sm text-gray-500">
-            PDF, PNG or JPEG Â· Maximum 5 MB
-          </p>
-        </div>
-
-        <label
-          className={
-            'rounded border border-gray-300 px-4 py-2 text-sm ' +
-            (uploading
-              ? 'cursor-not-allowed opacity-50'
-              : 'cursor-pointer hover:bg-gray-50')
-          }
-        >
-          {uploading ? 'Uploading...' : 'Upload file'}
-
-          <input
-            type="file"
-            accept=".pdf,.png,.jpg,.jpeg"
-            disabled={uploading || loading}
-            className="hidden"
-            onChange={event => {
-              const file = event.target.files?.[0]
-
-              event.target.value = ''
-
-              if (file) {
-                void handleUpload(file)
-              }
-            }}
-          />
-        </label>
-
-      </div>
-
-      {error && (
-        <div
-          role="alert"
-          className="mb-4 rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700"
-        >
-          {error}
-        </div>
-      )}
-
-      {hasPending && watching && (
-        <p className="mb-4 text-sm text-gray-500">
-          Checking document processing status...
-        </p>
-      )}
-
-      {hasPending && !watching && (
-        <div className="mb-4 text-sm text-gray-500">
-          <p>Some uploads are still pending. Check their status again when ready.</p>
-          <button type="button" className="mt-1 underline" onClick={() => watchProcessing()}>
-            Check document status
-          </button>
-        </div>
-      )}
-
-      <div className="overflow-x-auto">
-
-        <table className="w-full text-left text-sm">
-
-          <thead className="border-b border-gray-200 bg-gray-50">
-            <tr>
-              <th className="p-3 font-medium">
-                File name
-              </th>
-
-              <th className="p-3 font-medium">
-                Size
-              </th>
-
-              <th className="p-3 font-medium">
-                Status
-              </th>
-
-              <th className="p-3 font-medium">
-                Actions
-              </th>
-            </tr>
-          </thead>
-
-          <tbody>
-
-            {loading ? (
-              <tr>
-                <td
-                  colSpan={4}
-                  className="p-6 text-center text-gray-500"
-                >
-                  Loading documents...
-                </td>
-              </tr>
-
-            ) : documents.length === 0 ? (
-              <tr>
-                <td
-                  colSpan={4}
-                  className="p-6 text-center text-gray-500"
-                >
-                  {error
-                    ? 'Unable to load documents.'
-                    : 'No documents uploaded.'}
-                </td>
-              </tr>
-
-            ) : (
-              documents.map(document => (
-                <tr
-                  key={document.id}
-                  className="border-b border-gray-100"
-                >
-
-                  <td className="p-3">
-                    {document.fileName}
-                  </td>
-
-                  <td className="p-3">
-                    {formatSize(document.size)}
-                  </td>
-
-                  <td className="p-3">
-                    <span
-                      className={statusClass(document.status)}
-                    >
-                      {document.status}
-                    </span>
-                  </td>
-
-                  <td className="p-3">
-
-                    <button
-                      disabled={
-                        document.status !== 'READY' ||
-                        downloadingId !== null
-                      }
-                      onClick={() =>
-                        void handleDownload(document.id)
-                      }
-                      className="text-blue-600 hover:underline disabled:cursor-not-allowed disabled:opacity-40"
-                    >
-                      {downloadingId === document.id
-                        ? 'Downloading...'
-                        : 'Download'}
-                    </button>
-
-                  </td>
-
-                </tr>
-              ))
-            )}
-
-          </tbody>
-
-        </table>
-
-      </div>
-
+    <section className="panel">
+      <h3 className="mb-5 text-xl font-semibold">Study files</h3>
+      <label className="relative mb-4 flex flex-col items-center gap-1 rounded-xl border border-dashed border-teal-600 bg-teal-50/50 py-5 text-sm hover:bg-teal-50 focus-within:ring-2 focus-within:ring-teal-700">
+        <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M12 16V3m-5 5 5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>
+        </svg>
+        <strong>{uploading ? 'Uploading…' : 'Upload file'}</strong>
+        <span className="text-xs text-gray-600">PDF, PNG or JPEG · Up to 5 MB</span>
+        <input type="file" accept=".pdf,.png,.jpg,.jpeg" disabled={busy || loading}
+          className="absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-wait"
+          onChange={event => {
+            const file = event.target.files?.[0]
+            event.target.value = ''
+            if (file) void handleUpload(file)
+          }} />
+      </label>
+      {error && <p role="alert" className="mb-4 text-sm text-red-700">{error}</p>}
+      {hasPending && (watching
+        ? <p role="status" className="mb-3 text-sm text-gray-600">Checking document processing status…</p>
+        : <button className="action" onClick={() => watchProcessing()}>Check document status</button>)}
+      {!documents.length && !error && <p className="empty">{loading ? 'Loading files…' : 'Keep lecture notes and handouts here.'}</p>}
+      <ul>
+        {documents.map(file => (
+          <li key={file.id} className="entry">
+            <div className="flex items-start gap-3">
+              <span className="rounded-md bg-amber-100 px-2 py-2.5 text-xs font-semibold text-amber-900">
+                {file.contentType.split('/')[1]?.toUpperCase()}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="break-all text-sm font-medium">{file.fileName}</p>
+                <p className="mt-1 text-xs text-gray-600">
+                  {formatSize(file.size)} · <span className={statusClass(file.status)}>{file.status}</span>
+                </p>
+                <div className="mt-1 flex flex-wrap gap-x-5">
+                  <button disabled={file.status !== 'READY' || busy} className="action"
+                    aria-label={`Download ${file.fileName}`} onClick={() => void handleDownload(file.id)}>
+                    {downloadingId === file.id ? 'Downloading…' : 'Download'}
+                  </button>
+                  <button disabled={busy} className="action danger" aria-label={`Delete ${file.fileName}`}
+                    onClick={() => void handleDelete(file)}>
+                    {deletingId === file.id ? 'Deleting…' : 'Delete'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </li>
+        ))}
+      </ul>
     </section>
   )
 }

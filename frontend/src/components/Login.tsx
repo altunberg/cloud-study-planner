@@ -20,14 +20,27 @@ export default function Login() {
 
   return (
     <main className="flex flex-1 items-center justify-center px-4 py-12">
-      <section className="w-full max-w-sm rounded-md border border-gray-200 bg-white p-8">
+      <section className="panel w-full max-w-md text-center">
 
-        <h2 className="mb-3 text-2xl font-semibold">
-          Sign in
+        <svg viewBox="0 0 220 136" aria-hidden="true" className="mx-auto mb-6 w-52">
+          <ellipse cx="110" cy="120" rx="89" ry="8" fill="#edf2e9"/>
+          <circle cx="114" cy="67" r="64" fill="#f3f6df"/>
+          <g transform="rotate(-8 110 72)">
+            <rect x="58" y="19" width="98" height="101" rx="8" fill="#14665b"/>
+            <rect x="66" y="15" width="86" height="101" rx="6" fill="#fffdf6" stroke="currentColor" strokeWidth="2"/>
+            <path d="M78 32h37M94 51h44M94 71h34M94 91h40" stroke="#76988d" strokeWidth="4" strokeLinecap="round"/>
+            <path d="M76 50l4 4 8-9M76 70l4 4 8-9" stroke="#14665b" strokeWidth="3" fill="none"/>
+            <circle cx="81" cy="91" r="5" stroke="#76988d" fill="none"/>
+          </g>
+          <path d="M140 103l30-67q3-6 12 5l-31 67-12 10z" fill="#f6bf59" stroke="currentColor" strokeWidth="2"/>
+          <path d="M140 103l11 5M166 45l11 5" stroke="currentColor" strokeWidth="2"/>
+        </svg>
+        <h2 className="mb-3 text-3xl font-semibold tracking-tight">
+          Plan your study time
         </h2>
 
         <p className="mb-6 text-sm leading-relaxed text-gray-600">
-          Sign in to manage your study tasks and documents.
+          Organize your coursework, track progress and keep your study files together.
         </p>
 
         {error && (
@@ -40,7 +53,7 @@ export default function Login() {
           type="button"
           onClick={handleLogin}
           disabled={inProgress !== InteractionStatus.None}
-          className="w-full rounded bg-blue-600 px-4 py-3 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+          className="primary w-full"
         >
           {inProgress === InteractionStatus.None
             ? 'Sign in with Microsoft'

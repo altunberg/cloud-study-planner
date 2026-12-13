@@ -1,6 +1,6 @@
 # Cloud Study Planner · Demo Recording Script
 
-**Hedef** · 9 dakika 30 saniye. Video üst sınırı 10 dakika. Yeni frontend sürümünü ve GA4 Realtime olayını çekimden önce doğrula.
+**Hedef** · 9 dakika 30 saniye. Video üst sınırı 10 dakika. 13 Aralık 2026 doğrulamasını çekim sırasında oluşan yeni olaylardan ayrı anlat.
 
 ## Çekim hazırlığı
 
@@ -24,7 +24,7 @@
 
 ## 02:20–04:00 · Özel yükleme, S3 olayı ve indirme
 
-- **Ekran** · Üretim SWA → **Documents** → önce **Allow browser analytics**, sonra **Upload file**. AWS S3 → proje belge bucket’ı → **Permissions** ve **Properties → Event notifications**. CloudWatch → processor log grubu.
+- **Ekran** · Üretim SWA → **Study files** → önce **Allow browser analytics**, sonra **Upload file**. AWS S3 → proje belge bucket’ı → **Permissions** ve **Properties → Event notifications**. CloudWatch → processor log grubu.
 - **Kriter ve kanıt** · Başarılı yükleme, public access block, ObjectCreated → Lambda, CloudWatch işlem sonucu, `READY` ve **Download**. Nesne anahtarını veya imzalı bağlantıyı gösterme.
 - **Anlatım** · “Uygulama kısa süre geçerli bir yükleme izni oluşturuyor. Tarayıcı dosyayı doğrudan özel S3 bucket’ına gönderiyor. S3 nesne oluşunca processor Lambda’yı çağırıyor. İşleyici dosya boyutunu, türünü ve başlık baytlarını kontrol edip durumu DynamoDB’ye yazıyor. READY olduğunda kullanıcı aynı yetkili oturumdan dosyayı indirebiliyor.”
 - **Alternatif** · Yeni dosya gecikirse **Check document status** ile yenile. Önceden yüklenmiş sentetik bir dosyanın gerçek `READY` durumu, ilgili logu ve indirmesiyle akışı göster. Yeni yüklemenin durumunu doğru söyle.
@@ -32,9 +32,9 @@
 ## 04:00–04:45 · Tarayıcı GA4 olayı
 
 - **Ekran** · GA4 → **Reports → Realtime → Event count by Event name**. `document_upload_completed` satırını göster. Süre kalırsa aynı kartta `task_created` ve `task_completed` olaylarını göster.
-- **Kriter ve kanıt** · Başarılı S3 yüklemesi sonrası tarayıcının ürettiği özel olay.
-- **Anlatım** · “Tarayıcıda isteğe bağlı analitiği açtım. S3 başarılı yanıt verdikten sonra Google etiketi bu özel olayı gönderiyor. Olay, dosya adını veya Entra kimliğini içermiyor. Görev olayları ayrı olarak Lambda’dan Measurement Protocol üzerinden geliyor.”
-- **Alternatif** · GA4 gecikirse altyapı bölümüne geç ve kapanıştan önce tekrar bak. Daha önce doğrulanmış gerçek Realtime kaydını kullanabilirsin. Yalnız istemci olayı görülüyorsa, Realtime kanıtının beklemede olduğunu açıkça belirt ve çekim sonrası doğrulanmış bölümü yeniden kaydet.
+- **Kriter ve kanıt** · 13 Aralık 2026’da GA4 Realtime ekranında tarayıcıdan gelen `document_upload_completed` sayısı 1 olarak görüldü. Backend kaynaklı `task_created` ve `task_completed` olayları da görüntülendi.
+- **Anlatım** · “Tarayıcı analitiğine izin verdim. S3 yüklemeyi kabul edince tarayıcı document_upload_completed olayını gönderiyor. Bu olay yüklemenin başarılı olduğunu gösteriyor. READY durumunu ayrıca Lambda belirliyor. Görev oluşturma ve tamamlama olayları ise backend üzerinden geliyor.”
+- **Alternatif** · Realtime gecikirse kapanıştan önce tekrar kontrol et. Gerekirse [13 Aralık tarihli GA4 görüntüsünü](evidence/ga4-realtime.png) tarihiyle göster. Görüntü elinde yoksa yeni olay rapora ulaştığında bu bölümü tekrar kaydet.
 
 ## 04:45–06:10 · Terraform, bulutlar ve remote state
 
@@ -60,9 +60,9 @@
 
 ## 08:35–09:30 · Maliyet, sınırlamalar ve kapanış
 
-- **Ekran** · Redakte edilmiş AWS Cost Explorer ve Azure Cost Analysis görüntüleri, AWS ve Azure bütçe ayarları, README → Known Limitations.
+- **Ekran** · 1–13 Aralık 2026 tarihli [AWS Cost Explorer](evidence/aws-cost-explorer.png) ve [Azure Cost Analysis](evidence/azure-cost-analysis.png) görüntülerinde tarih aralığını ve sonuçları göster. Aylık bütçe uyarılarını ve README → Known Limitations bölümünü aç.
 - **Kriter ve kanıt** · Tarih aralığıyla gerçek harcama, AWS/Azure bütçeleri, düşük maliyet tasarımı ve iyileştirme.
-- **Anlatım** · “Bu iki görüntü proje döneminin gerçekleşen maliyetini gösteriyor. İki bulutta da 5 dolarlık aylık bildirim bütçesi var. Statik hosting ve olayla çalışan Lambda iş yükü sürekli çalışan altyapı gerektirmiyor. Bir sonraki iyileştirmede indirilen nesneyi doğrulanmış sürüme bağlarım. Kaydı ve kanıtları sakladıktan sonra onaylı temizlik sürecini uygularız.”
-- **Alternatif** · Faturalandırma gecikirse tarihli bütçe göstergelerini ayrı sun ve dönem toplamının henüz kapanmadığını söyle. Gerçek maliyet ekranlarını edinince kapanış bölümünü güncelle.
+- **Anlatım** · “1–13 Aralık 2026 için AWS Cost Explorer’da on servisin toplam net tutarını yuvarlanmış olarak sıfır dolar gördüm. Bu ekrandan brüt harcama ve kredi miktarı ayrı ayrı hesaplanamıyor. Azure dönem için maliyet bildirmedi. Ödenecek tutar ve kullanılan kredi sıfır, kalan kredi 200 dolardı. 13 Aralık itibarıyla iki hesapta raporlanan toplam net tutar sıfır dolar. Nihai fatura henüz kesinleşmedi. İki sağlayıcıda da aylık 5 dolarlık bütçe uyarısı var. Bir sonraki geliştirmede indirmeyi dosyanın doğrulanmış sürümüne bağlarım. Kayıttan sonra onayla kaynakları temizleyeceğim.”
+- **Alternatif** · Güncel tutarlar değişmişse yeni tarih ve kapsamı belirt. 13 Aralık verilerini tarihli görüntülerle ayrı göster. Görüntüler eksikse gerçek raporları açıp hassas alanları gizleyerek kaydet.
 
 Videoyu 10 dakikayı aşmadan dışa aktar. Yetkili YouTube unlisted, OneDrive veya Google Drive bağlantısını test et ve README’deki video yer tutucusunu değiştir.

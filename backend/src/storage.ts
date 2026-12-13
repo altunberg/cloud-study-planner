@@ -2,6 +2,7 @@
 import {
   S3Client,
   GetObjectCommand,
+  DeleteObjectCommand,
 } from '@aws-sdk/client-s3'
 
 import { createPresignedPost } from '@aws-sdk/s3-presigned-post'
@@ -66,4 +67,11 @@ export async function createDownloadUrl(
   return getSignedUrl(s3, command, {
     expiresIn: 300,
   })
+}
+
+export async function deleteStoredObject(key: string) {
+  await s3.send(new DeleteObjectCommand({
+    Bucket: DOCUMENTS_BUCKET,
+    Key: key,
+  }))
 }

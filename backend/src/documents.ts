@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 
 import {
   QueryCommand,
+  DeleteCommand,
   PutCommand,
   GetCommand,
 } from '@aws-sdk/lib-dynamodb'
@@ -14,6 +15,7 @@ import {
 
 import {
   createUploadUrl,
+  deleteStoredObject,
   createDownloadUrl,
   MAX_FILE_SIZE,
   ALLOWED_CONTENT_TYPES,
@@ -162,4 +164,27 @@ export async function getDocumentDownload(
   )
 
   return { url }
+}
+
+export async function deleteDocument(userId: string, id: string) {
+  const key = { userId, id }
+  const objectKey = `documents/${userId}/${id}`
+  const { Item } = await db.send(new GetCommand({
+    TableName: DOCUMENTS_TABLE,
+    Key: key,
+    ConsistentRead: true,
+  }))
+
+  if (!Item || Item.objectKey !== objectKey) return false
+
+  // Keep the record available for a retry if either operation fails.
+  // Deleting an already absent object is safe in this unversioned bucket.
+  await deleteStoredObject(objectKey)
+  await db.send(new DeleteCommand({
+    TableName: DOCUMENTS_TABLE,
+    Key: key,
+    ConditionExpression: 'objectKey = :key',
+    ExpressionAttributeValues: { ':key': objectKey },
+  }))
+  return true
 }

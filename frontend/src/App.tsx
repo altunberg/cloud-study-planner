@@ -25,19 +25,24 @@ function App() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-gray-50 text-gray-900">
+    <div className="flex min-h-screen flex-col bg-[#f6f7f2] text-[#193f3b]">
 
       <header className="border-b border-gray-200 bg-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
 
-          <h1 className="text-lg font-semibold">
+          <h1 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
+            <svg aria-hidden="true" className="size-9" viewBox="0 0 36 36">
+              <rect width="36" height="36" rx="10" fill="#14665b" />
+              <path d="M8 10q5-2 10 1 5-3 10-1v15q-5-2-10 1-5-3-10-1zM18 11v15" fill="none" stroke="white" strokeWidth="1.6" />
+              <path d="M21 16l2 2 4-5" stroke="#e6ef8e" strokeWidth="2" fill="none" />
+            </svg>
             Study Planner
           </h1>
 
           {isAuthenticated ? (
             <div className="flex items-center gap-4">
 
-              <span className="text-sm text-gray-600">
+              <span className="hidden sm:block text-sm text-gray-600">
                 {accounts[0]?.name}
               </span>
 
@@ -51,9 +56,7 @@ function App() {
 
             </div>
           ) : (
-            <span className="text-sm text-gray-500">
-              Sign in
-            </span>
+            null
           )}
 
         </div>
@@ -72,7 +75,7 @@ function App() {
         <Login />
       )}
 
-      <footer className="border-t border-gray-200 bg-white py-4 text-center text-xs text-gray-500">
+      <footer className="border-t border-gray-200 bg-white px-4 py-4 text-center text-xs text-gray-500">
         Study Planner · Cloud Computing Project
         <AnalyticsPreference />
       </footer>

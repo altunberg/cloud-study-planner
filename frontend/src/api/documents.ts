@@ -110,3 +110,13 @@ export async function downloadDocument(
 
   return result.url
 }
+
+export function deleteDocument(
+  instance: IPublicClientApplication,
+  account: AccountInfo,
+  id: string,
+) {
+  return apiRequest<{ message: string }>(
+    instance, account, `/documents/${encodeURIComponent(id)}`, { method: 'DELETE' },
+  )
+}

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AccountInfo, IPublicClientApplication } from '@azure/msal-browser'
 import { apiRequest } from './client'
 import { trackDocumentUploadCompleted } from '../analytics'
-import { uploadDocument } from './documents'
+import { deleteDocument, uploadDocument } from './documents'
 
 vi.mock('./client', () => ({ apiRequest: vi.fn() }))
 vi.mock('../analytics', () => ({ trackDocumentUploadCompleted: vi.fn() }))
@@ -43,4 +43,10 @@ describe('Upload event timing', () => {
       fetch.mockRestore()
     }
   })
+})
+
+it('deletes by document ID without sending a storage key or analytics event', async () => {
+  await deleteDocument(client, account, 'a/b')
+  expect(apiRequest).toHaveBeenCalledWith(client, account, '/documents/a%2Fb', { method: 'DELETE' })
+  expect(trackDocumentUploadCompleted).not.toHaveBeenCalled()
 })

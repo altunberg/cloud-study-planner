@@ -25,6 +25,7 @@ export default function Dashboard() {
   const [editingId, setEditingId] =
     useState<string | null>(null)
 
+  const [filter, setFilter] = useState<'All' | 'To do' | 'Done'>('All')
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -100,7 +101,8 @@ export default function Dashboard() {
           },
         )
 
-        setTasks(previous => [...previous, created])
+        setTasks(previous => [created, ...previous])
+        setFilter('All')
       }
 
       setTitle('')
@@ -184,6 +186,7 @@ export default function Dashboard() {
   }
 
   function startEdit(task: Task) {
+    document.getElementById('task-title')?.focus()
     setEditingId(task.id)
     setTitle(task.title)
     setCourse(task.course)
@@ -199,243 +202,77 @@ export default function Dashboard() {
     task => task.completed,
   ).length
 
+  const visible = tasks.filter(task =>
+    filter === 'All' || task.completed === (filter === 'Done'),
+  )
+  const progress = tasks.length ? Math.round(completed * 100 / tasks.length) : 0
+
   return (
-    <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-8">
-
-      <h2 className="mb-2 text-2xl font-semibold">
-        My Study Planner
-      </h2>
-
-      <p className="mb-6 text-sm text-gray-600">
-        Welcome, {account?.name || account?.username}
-      </p>
-
-      <div className="mb-6 grid grid-cols-3 gap-4">
-
-        <div className="rounded-md border border-gray-200 bg-white p-4">
-          <p className="text-sm text-gray-500">
-            Total tasks
+    <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-7 sm:px-6 sm:py-10">
+      <div className="mb-7 flex flex-wrap items-end justify-between gap-5">
+        <div>
+          <p className="mb-1 text-sm font-medium text-teal-800">
+            {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
           </p>
-
-          <p className="mt-2 text-2xl font-semibold">
-            {tasks.length}
-          </p>
+          <h2 className="text-3xl font-semibold tracking-tight">My study plan</h2>
         </div>
-
-        <div className="rounded-md border border-gray-200 bg-white p-4">
-          <p className="text-sm text-gray-500">
-            Pending
-          </p>
-
-          <p className="mt-2 text-2xl font-semibold">
-            {tasks.length - completed}
-          </p>
+        <div className="w-full sm:w-72">
+          <div className="mb-2 flex justify-between text-sm">
+            <span>{loading ? 'Loading tasks…' : `${completed} of ${tasks.length} tasks done`}</span>
+            <strong>{progress}%</strong>
+          </div>
+          <div className="h-2 overflow-hidden rounded-full bg-[#dce5dc]">
+            <div className="h-full rounded-full bg-teal-700 transition-all" style={{ width: progress + '%' }} />
+          </div>
         </div>
-
-        <div className="rounded-md border border-gray-200 bg-white p-4">
-          <p className="text-sm text-gray-500">
-            Completed
-          </p>
-
-          <p className="mt-2 text-2xl font-semibold">
-            {completed}
-          </p>
-        </div>
-
       </div>
-
-      {error && (
-        <div
-          role="alert"
-          className="mb-4 rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700"
-        >
-          {error}
-        </div>
-      )}
-
-      <section className="mb-6 rounded-md border border-gray-200 bg-white p-6">
-
-        <h3 className="mb-4 text-lg font-semibold">
-          Study Tasks
-        </h3>
-
-        <form
-          onSubmit={handleSubmit}
-          className="mb-6 flex flex-col gap-3 md:flex-row md:items-end"
-        >
-
-          <div className="flex-1">
-            <label
-              htmlFor="task-title"
-              className="mb-1 block text-sm"
-            >
-              Task title
+      <div className="grid items-start gap-5 lg:grid-cols-[1.65fr_1fr]">
+        <section className="panel">
+          <h3 className="mb-5 text-xl font-semibold">{editingId ? 'Edit task' : 'Study tasks'}</h3>
+          {error && <p role="alert" className="mb-3 text-sm text-red-700">{error}</p>}
+          <form onSubmit={handleSubmit} className="flex flex-wrap items-end gap-3 text-sm">
+            <label className="min-w-0 grow-[2] basis-44">Task title
+              <input id="task-title" required maxLength={200} disabled={busy} value={title}
+                onChange={event => setTitle(event.target.value)} placeholder="Review lecture notes" />
             </label>
-
-            <input
-              id="task-title"
-              value={title}
-              onChange={event => setTitle(event.target.value)}
-              required
-              maxLength={200}
-              disabled={busy}
-              placeholder="Enter task title"
-              className="w-full rounded border border-gray-300 px-3 py-2 text-sm"
-            />
-          </div>
-
-          <div className="flex-1">
-            <label
-              htmlFor="task-course"
-              className="mb-1 block text-sm"
-            >
-              Course
+            <label className="min-w-0 grow basis-32">Course
+              <input required maxLength={200} disabled={busy} value={course}
+                onChange={event => setCourse(event.target.value)} placeholder="Calculus" />
             </label>
-
-            <input
-              id="task-course"
-              value={course}
-              onChange={event => setCourse(event.target.value)}
-              required
-              maxLength={200}
-              disabled={busy}
-              placeholder="Enter course"
-              className="w-full rounded border border-gray-300 px-3 py-2 text-sm"
-            />
+            <button className="primary" disabled={busy || loading}>{editingId ? 'Save changes' : '+ Add task'}</button>
+            {editingId && <button type="button" disabled={busy} onClick={cancelEdit}>Cancel</button>}
+          </form>
+          <div className="mt-6 mb-2 flex gap-1 text-sm" role="group" aria-label="Filter tasks">
+            {(['All', 'To do', 'Done'] as const).map(option => (
+              <button key={option} aria-pressed={filter === option} onClick={() => setFilter(option)}
+                className="rounded-full px-3 py-1.5 hover:bg-stone-100 aria-pressed:bg-teal-100 aria-pressed:text-teal-950">
+                {option}
+              </button>
+            ))}
           </div>
-
-          <button
-            type="submit"
-            disabled={busy || loading}
-            className="rounded bg-blue-600 px-4 py-2 text-sm text-white hover:bg-blue-700 disabled:opacity-50"
-          >
-            {editingId ? 'Save changes' : 'Add task'}
-          </button>
-
-          {editingId && (
-            <button
-              type="button"
-              onClick={cancelEdit}
-              disabled={busy}
-              className="rounded border border-gray-300 px-4 py-2 text-sm"
-            >
-              Cancel
-            </button>
-          )}
-
-        </form>
-
-        <div className="overflow-x-auto">
-
-          <table className="w-full text-left text-sm">
-
-            <thead className="border-b border-gray-200 bg-gray-50">
-              <tr>
-                <th className="p-3 font-medium">Task</th>
-                <th className="p-3 font-medium">Course</th>
-                <th className="p-3 font-medium">Status</th>
-                <th className="p-3 font-medium">Actions</th>
-              </tr>
-            </thead>
-
-            <tbody>
-
-              {loading ? (
-                <tr>
-                  <td
-                    colSpan={4}
-                    className="p-6 text-center text-gray-500"
-                  >
-                    Loading tasks...
-                  </td>
-                </tr>
-
-              ) : tasks.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={4}
-                    className="p-6 text-center text-gray-500"
-                  >
-                    No tasks available.
-                  </td>
-                </tr>
-
-              ) : (
-                tasks.map(task => (
-                  <tr
-                    key={task.id}
-                    className="border-b border-gray-100"
-                  >
-
-                    <td className="p-3">
-                      <label className="flex items-center gap-3">
-                        <input
-                          type="checkbox"
-                          checked={task.completed}
-                          disabled={busy}
-                          onChange={() => void handleToggle(task)}
-                        />
-
-                        <span className={
-                          task.completed
-                            ? 'text-gray-500 line-through'
-                            : ''
-                        }>
-                          {task.title}
-                        </span>
-                      </label>
-                    </td>
-
-                    <td className="p-3">
-                      {task.course}
-                    </td>
-
-                    <td className="p-3">
-                      <span className={
-                        task.completed
-                          ? 'text-green-700'
-                          : 'text-gray-500'
-                      }>
-                        {task.completed ? 'Completed' : 'Pending'}
-                      </span>
-                    </td>
-
-                    <td className="p-3">
-                      <div className="flex gap-3">
-
-                        <button
-                          disabled={busy}
-                          onClick={() => startEdit(task)}
-                          className="text-blue-600 hover:underline"
-                        >
-                          Edit
-                        </button>
-
-                        <button
-                          disabled={busy}
-                          onClick={() => void handleDelete(task.id)}
-                          className="text-red-600 hover:underline"
-                        >
-                          Delete
-                        </button>
-
-                      </div>
-                    </td>
-
-                  </tr>
-                ))
-              )}
-
-            </tbody>
-
-          </table>
-
-        </div>
-
-      </section>
-
-      <Documents />
-
+          {!visible.length && !error && <p className="empty">
+            {loading ? 'Loading tasks…' : !tasks.length ? 'Add your first task to start planning.'
+              : filter === 'Done' ? 'Completed tasks will appear here.' : 'All caught up!'}
+          </p>}
+          <ul>
+            {visible.map(task => (
+              <li className="entry flex items-center gap-3" key={task.id}>
+                <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
+                  <input type="checkbox" checked={task.completed} disabled={busy}
+                    className="size-5 shrink-0 accent-teal-700" onChange={() => void handleToggle(task)} />
+                  <span className="min-w-0 break-all">
+                    <span className={task.completed ? 'text-gray-500 line-through' : 'font-medium'}>{task.title}</span>
+                    <span className="mt-1 block text-xs text-teal-800">{task.course}</span>
+                  </span>
+                </label>
+                <button disabled={busy} onClick={() => startEdit(task)} className="action">Edit</button>
+                <button disabled={busy} onClick={() => void handleDelete(task.id)} className="action danger">Delete</button>
+              </li>
+            ))}
+          </ul>
+        </section>
+        <Documents />
+      </div>
     </main>
   )
 }
